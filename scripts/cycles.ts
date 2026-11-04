@@ -1,7 +1,7 @@
 /**
  * The import-cycle gate (round 13): runs `madge --circular --extensions ts src extension/src server`
- * and fails on any cycle not in `scripts/cycles.allow.json` (today's 17), and on a listed cycle
- * that is gone (delete its entry). The EDGES, MACHINES and SPEECH lanes shrink the list to empty.
+ * and fails on any cycle not in `scripts/cycles.allow.json`, and on a listed cycle that is gone
+ * (delete its entry). The list is empty since round 13 (17 cycles were broken) and must stay empty.
  * A cycle is written from its alphabetically first file, so a rotation found by madge matches.
  *
  * `npx tsx scripts/cycles.ts`

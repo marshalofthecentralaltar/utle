@@ -101,6 +101,8 @@ suite; see section 4.
    speech are not fixed by any line: say it longer, come closer.
 7. Review and merge #2's PR (#11, the keyword spotter and its real-voice measurement).
 8. The consent text (#9), then the 20-minute recording with two partners (#4).
+9. Round 14 (your wish of 2026-11-04): a line budget per area in the gate, by cloc: product under 15k lines,
+   tests under 10k (today 20.2k and 19.2k, State now).
 
 ## 3. Not verified by anyone
 
@@ -124,7 +126,19 @@ A name like 1u or 1v is a section of `docs/history/handoff-rounds.md`; a number 
   the baseline alike: the offscreen document runs without `onlyOwner=1`, and the round 11 followReadiness
   guard switches the mode off. Open.
 - Round 13: the asrSession test "holds the final until an asynchronous judge answers" (real 10 and 60 ms
-  timers) flakes under the full suite. Under investigation by the SPEECH lane: [the orchestrator fills this line].
+  timers) flakes under the full suite. Ruled pre-existing by the SPEECH lane on 2026-11-04: the old and the new shell take
+  the same hops (the final in the judge's own turn, the next partial one setImmediate later); 3 + 3 full-suite runs
+  on an idle machine all green on both; the test uses a 10 ms real judge in a 60 ms window and fails when CPU load
+  delays one turn past it, recorded in the lane trap list since 2026-10-27. Fix in a later round: fake timers in
+  that test (test files were byte-identical this round).
+- Round 13 leftovers (found writing the new ARCHITECTURE.md):
+  - `extension/test/run.ts` and `extension/test/run/*.ts` are in no tsconfig include: their 7 type errors (all older
+    than round 13) are never gated.
+  - `ModelAsk.corrections` has no callers.
+  - `server/intentPrompt.ts` imports the SDK's types and `scripts/flow-eval.ts` calls the SDK directly, both against
+    the rule that every model call goes through `server/model/`.
+  - The speaker reason `mixed_speakers` is never produced.
+  - The English `voiceUnsupported` line is stale: it still names a choice of speech engine that no longer exists.
 - Round 5 (BRAIN lane, 2026-10-06 afternoon, spec 25.2), after the owner's report that a long prompt
   was acted on too fast and that it once got stuck for minutes: the model is asked with `care`
   (careful for eight words or more, a connective, or a chain: effort high, 2000 tokens, 12 s on the

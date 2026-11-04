@@ -3,8 +3,8 @@
 A Chrome extension for people who cannot use their hands: Estonian speech is typed into the site's
 own message box, repaired and sent by voice, and the same voice moves the browser. Speech is
 recognised by TalTech's model in the local dev server. Hackathon prototype (NewWorkTech, TalTech
-Mektory, 5 and 6 October 2026). Nothing auto-deploys: no CI, no hosting, and the extension is loaded
-unpacked.
+Mektory, 5 and 6 October 2026). Nothing is deployed: GitHub Actions runs the gate and the browser suite on push and PR
+(`.github/workflows/check.yml`), nothing is hosted, and the extension is loaded unpacked.
 
 ## Read first
 
