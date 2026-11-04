@@ -1,5 +1,5 @@
 import type { BrowserCommand, BrowserFailure } from '../../browser/protocol.ts'
-import type { SavedKind } from '../saved.ts'
+import type { SavedKind } from '../savedKind.ts'
 
 /**
  * Every line a person can read in Ütle, in one table keyed by language, so a native speaker

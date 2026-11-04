@@ -1,13 +1,12 @@
 // Document mode (29.2): formatting, the paragraph, the selections, the Docs memory.
 
-import type { BoxState, BrowserResult, FormatStyle, SelectTarget } from '../../../src/browser/protocol.ts'
+import type { BoxState, BrowserResult, FormatStyle } from '../../../src/browser/protocol.ts'
 import type { Site } from '../sites.ts'
 import { boxState } from '../box.ts'
 import { fail, ok, sleep } from './common.ts'
-import type { Span } from './edit.ts'
-import { DOCS_MISSING, docsEditor, docsType, editTarget, isSpace, lineEndOf, lineStartOf, modelOf, setSpan, spanOf } from './edit.ts'
-import { dispatchKey } from './field.ts'
-import { caretAtEnd, exec, typeAtSelection } from './messageBox.ts'
+import { DOCS_MISSING, docsEditor, editTarget, modelOf, setSpan, spanOf } from './span.ts'
+import { docsType } from './keys.ts'
+import { caretAtEnd, documentCaretAtEnd, exec, typeAtSelection } from './typing.ts'
 
 /**
  * Google Docs as a box (round 3). Docs has no text Ütle can read, so the box reports what Ütle itself
@@ -145,64 +144,6 @@ async function paragraphAtEnd(el: HTMLElement): Promise<void> {
   const handled = !el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, composed: true, inputType: 'insertParagraph' }))
   if (!handled) exec('insertParagraph')
   await sleep(30)
-}
-
-/**
- * The caret at the end of a document's text: inside its last text node, or before the <br> of an
- * empty last paragraph, so typing continues there and never starts a block of its own. True when it moved.
- */
-export function documentCaretAtEnd(el: HTMLElement): boolean {
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return caretAtEnd(el)
-  el.focus()
-  const selection = window.getSelection()
-  if (!selection) return false
-  if (selection.rangeCount > 0 && selection.isCollapsed && el.contains(selection.anchorNode)) {
-    const rest = document.createRange()
-    rest.selectNodeContents(el)
-    rest.setStart(selection.getRangeAt(0).endContainer, selection.getRangeAt(0).endOffset)
-    if (rest.toString() === '' && rest.cloneContents().querySelector('div, p, li, h1, h2, h3, h4, h5, h6') === null) return false
-  }
-  let node: Node = el
-  while (node.lastChild !== null) node = node.lastChild
-  const range = document.createRange()
-  if (node instanceof Text) range.setStart(node, node.data.length)
-  else if (node instanceof HTMLBRElement) range.setStartBefore(node)
-  else range.setStart(node, node.childNodes.length)
-  range.collapse(true)
-  selection.removeAllRanges()
-  selection.addRange(range)
-  return true
-}
-
-/** "vali lõik": the paragraph at the caret, from one line break to the next. */
-export function paragraphAt(text: string, pos: number): Span {
-  return { start: lineStartOf(text, pos), end: lineEndOf(text, pos) }
-}
-
-/** "vali viimased kolm sõna": the last n words with their marks, and the spaces before them on that line. */
-export function lastWordsOf(text: string, n: number): Span {
-  let pos = text.length
-  while (pos > 0 && /\s/u.test(text.charAt(pos - 1))) pos--
-  for (let i = 0; i < Math.max(1, Math.min(n, 50)); i++) {
-    if (i > 0) while (pos > 0 && /\s/u.test(text.charAt(pos - 1))) pos--
-    while (pos > 0 && !/\s/u.test(text.charAt(pos - 1))) pos--
-  }
-  while (pos > 0 && isSpace(text.charAt(pos - 1))) pos--
-  return { start: pos, end: text.length }
-}
-
-/** On Docs (unverified): the paragraph by Ctrl+Up then Ctrl+Shift+Down, the last words by Ctrl+Shift+Left. Null for the other targets. */
-export function docsSelectDocument(el: HTMLElement, what: SelectTarget): BrowserResult | null {
-  if (what === 'paragraph') {
-    dispatchKey(el, 'ArrowUp', { ctrl: true })
-    dispatchKey(el, 'ArrowDown', { ctrl: true, shift: true })
-    return ok()
-  }
-  if (typeof what === 'object' && 'lastWords' in what) {
-    for (let i = 0; i < Math.max(1, Math.min(what.lastWords, 50)); i++) dispatchKey(el, 'ArrowLeft', { ctrl: true, shift: true })
-    return ok()
-  }
-  return null
 }
 
 /** Docs: the chord on its keyboard target; "uus lõik" is Enter twice, and the memory learns the break. */

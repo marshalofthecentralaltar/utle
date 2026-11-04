@@ -2,23 +2,14 @@
 
 import type { BrowserResult, PressableKey } from '../../../src/browser/protocol.ts'
 import type { Site } from '../sites.ts'
-import { armElement, armedElement, boxState, disarm, findMessageBox, focusedTextField, isTextField, onScreenRect, readText } from '../box.ts'
+import { armElement, boxState, disarm, findMessageBox, focusedTextField, isTextField, onScreenRect, readText } from '../box.ts'
 import { fail, ok, sleep } from './common.ts'
-import type { Span } from './edit.ts'
-import { DOCS_MISSING, docsEditor, editTarget, modelOf, moveBy, setSpan, spanOf } from './edit.ts'
 import { caretToEnd, isDisabled, isOurs } from './items.ts'
-import { mailNextField } from './mail.ts'
-import { emptyField, exec, nativeSetValue, selectAllIn } from './messageBox.ts'
-
-/** The user's armed field, else the focused text field, else the site's composer. */
-export function fieldToClear(site: Site | null): HTMLElement | null {
-  const chosen = armedElement()
-  if (chosen && isTextField(chosen)) return chosen
-  const active = focusedTextField()
-  if (active) return active
-  const box = findMessageBox(site)
-  return box && boxState(box, site).armed ? box : null
-}
+import { dispatchKey, fieldToClear } from './keys.ts'
+import { emptyField, exec, nativeSetValue, selectAllIn } from './typing.ts'
+import type { Span } from './span.ts'
+import { DOCS_MISSING, docsEditor, editTarget, modelOf, moveBy, setSpan, spanOf } from './span.ts'
+import { mailNextField } from './mailParts.ts'
 
 export async function clearField(site: Site | null): Promise<BrowserResult> {
   const el = fieldToClear(site)
@@ -39,26 +30,8 @@ export function arm(on: boolean, site: Site | null): BrowserResult {
   return ok({ box: boxState(el, site) })
 }
 
-const KEY_CODES: Record<PressableKey, number> = {
-  Escape: 27, Enter: 13, Tab: 9, Backspace: 8, Delete: 46, ArrowLeft: 37, ArrowRight: 39, ArrowUp: 38, ArrowDown: 40, Home: 36, End: 35, Undo: 90, Redo: 89, SelectAll: 65,
-}
-
 /** Keys that leave the field: a dialog closes, a form submits, the focus moves. The rest edit inside it. */
 const LEAVING_KEYS = new Set<PressableKey>(['Escape', 'Enter', 'Tab'])
-
-/** A key event as the page sees it. ctrl, shift: the modifiers (Undo is Ctrl+Z, a word step is Ctrl+Arrow). */
-/** True when the page let the key through (nobody called preventDefault on the keydown). */
-export function dispatchKey(target: Element, key: PressableKey | string, modifiers: { ctrl?: boolean; shift?: boolean } = {}): boolean {
-  const named = key === 'Undo' ? 'z' : key === 'Redo' ? 'y' : key === 'SelectAll' ? 'a' : key
-  const code = KEY_CODES[key as PressableKey] ?? (named.length === 1 ? named.toUpperCase().charCodeAt(0) : 0)
-  const ctrl = modifiers.ctrl === true || key === 'Undo' || key === 'Redo' || key === 'SelectAll'
-  const codeName = named.length === 1 ? (named === ' ' ? 'Space' : `Key${named.toUpperCase()}`) : named
-  const init = { key: named, code: codeName, keyCode: code, which: code, charCode: 0, ctrlKey: ctrl, shiftKey: modifiers.shift === true, bubbles: true, cancelable: true, composed: true }
-  const through = target.dispatchEvent(new KeyboardEvent('keydown', init))
-  if (key === 'Enter') target.dispatchEvent(new KeyboardEvent('keypress', { ...init, charCode: 13 }))
-  target.dispatchEvent(new KeyboardEvent('keyup', init))
-  return through
-}
 
 /**
  * Round 5 (fields): what a real Enter does in a one-line field of a form and a synthetic one does

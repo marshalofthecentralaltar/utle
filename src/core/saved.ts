@@ -4,6 +4,7 @@ import { asSentence } from './message.ts'
 import { normalise } from './quickReply.ts'
 import { STRINGS } from './strings.ts'
 import type { Lang } from './strings.ts'
+import type { SavedKind } from './savedKind.ts'
 
 /**
  * Round 6, Minu andmed (docs/ARCHITECTURE.md 26.1, 26.2): an e-mail address, a phone number or an
@@ -12,8 +13,7 @@ import type { Lang } from './strings.ts'
  * model is told savedNames, never a value.
  */
 
-/** Round 11 (F5, 26.8): contact is a person's name (the item's name) and e-mail address (the value). */
-export type SavedKind = 'email' | 'tel' | 'code' | 'number' | 'text' | 'contact'
+export type { SavedKind } from './savedKind.ts'
 
 export interface SavedItem {
   id: string
@@ -27,7 +27,7 @@ export interface SavedItem {
 }
 
 export const SAVED_KINDS: readonly SavedKind[] = ['email', 'tel', 'code', 'number', 'text', 'contact']
-/** The chrome.storage.local key. */
+/** The local-area key (extension/src/settings.ts). */
 export const SAVED_KEY = 'savedValues'
 export const MAX_SAVED = 50
 /** How many names the model is told (IntentRequestSchema takes the same). */

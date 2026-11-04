@@ -1,142 +1,19 @@
 // Editing inside the field (round 3, the edit lane): the text model, caret and select, typeText.
 
-import type { BrowserResult, CaretTarget, PressableKey, SelectTarget } from '../../../src/browser/protocol.ts'
+import type { BrowserResult, CaretTarget, SelectTarget } from '../../../src/browser/protocol.ts'
 import type { Site } from '../sites.ts'
-import { boxState, findMessageBox } from '../box.ts'
+import { boxState } from '../box.ts'
 import { fail, ok, sleep } from './common.ts'
-import { docsSelectDocument, lastWordsOf, paragraphAt } from './document.ts'
-import { dispatchKey, fieldToClear } from './field.ts'
-import { typeAtSelection } from './messageBox.ts'
-
-//
-// Every editing command works on one text model of the field: a value for input and textarea, and for
-// a contenteditable the text of its text nodes in order with a line break for <br> and between blocks.
-// Character offsets in that text map to DOM positions and back, so the caret, a selection and typing
-// at the caret behave the same in both kinds of field. Google Docs has no text we can read (its editor
-// is a canvas); there the keys and typing go to its keyboard target, and the rest answers failed.
-
-/** Character offsets in the field's text: start <= end. */
-export interface Span {
-  start: number
-  end: number
-}
-
-interface TextModel {
-  text: string
-  /** Contenteditable only: the text nodes in order, each with its offset in text. */
-  segments: { node: Text; start: number }[]
-}
-
-const BLOCK_TAGS = new Set(['DIV', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'TR', 'SECTION', 'ARTICLE', 'DD', 'DT'])
-
-export function modelOf(el: HTMLElement): TextModel {
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return { text: el.value, segments: [] }
-  const segments: TextModel['segments'] = []
-  let text = ''
-  const walk = (node: Node): void => {
-    if (node instanceof Text) {
-      segments.push({ node, start: text.length })
-      text += node.data
-      return
-    }
-    if (!(node instanceof Element)) return
-    if (node instanceof HTMLBRElement) {
-      text += '\n'
-      return
-    }
-    const block = BLOCK_TAGS.has(node.tagName)
-    if (block && text !== '' && !text.endsWith('\n')) text += '\n'
-    for (const child of node.childNodes) walk(child)
-    if (block && text !== '' && !text.endsWith('\n')) text += '\n'
-  }
-  for (const child of el.childNodes) walk(child)
-  // Trailing breaks (an editor's final <br>) are not positions he can mean.
-  return { text: text.replace(/\n+$/, ''), segments }
-}
-
-/** The DOM position of a character offset: inside the text node that holds it, else the start of the next one. */
-function domPosition(el: HTMLElement, model: TextModel, offset: number): { node: Node; offset: number } {
-  for (const seg of model.segments) {
-    const end = seg.start + seg.node.data.length
-    if (offset >= seg.start && offset <= end) return { node: seg.node, offset: offset - seg.start }
-  }
-  const next = model.segments.find((seg) => seg.start >= offset)
-  if (next) return { node: next.node, offset: 0 }
-  const last = model.segments.at(-1)
-  if (last) return { node: last.node, offset: last.node.data.length }
-  return { node: el, offset: 0 }
-}
-
-/** The character offset of a DOM position: in its text node, else the first text node after it. */
-function offsetOf(model: TextModel, node: Node, offset: number): number {
-  for (const seg of model.segments) if (seg.node === node) return seg.start + offset
-  try {
-    const point = document.createRange()
-    point.setStart(node, offset)
-    point.collapse(true)
-    for (const seg of model.segments) if (point.comparePoint(seg.node, 0) === 1) return seg.start
-  } catch {
-    // a node outside the document: the end
-  }
-  return model.text.length
-}
-
-/** The field's selection as offsets; the end of the text when the selection is elsewhere. */
-export function spanOf(el: HTMLElement, model: TextModel): Span {
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-    const start = el.selectionStart ?? model.text.length
-    const end = el.selectionEnd ?? start
-    return { start: Math.min(start, end), end: Math.max(start, end) }
-  }
-  const selection = window.getSelection()
-  if (!selection || selection.rangeCount === 0 || !selection.anchorNode || !selection.focusNode || !el.contains(selection.anchorNode) || !el.contains(selection.focusNode)) {
-    return { start: model.text.length, end: model.text.length }
-  }
-  const a = offsetOf(model, selection.anchorNode, selection.anchorOffset)
-  const b = offsetOf(model, selection.focusNode, selection.focusOffset)
-  return { start: Math.min(a, b), end: Math.max(a, b) }
-}
-
-/** Selects the offsets in the field (a collapsed span is the caret). Editors read the selection on a task, so a moment is given. */
-export async function setSpan(el: HTMLElement, model: TextModel, span: Span): Promise<void> {
-  el.focus()
-  const start = Math.max(0, Math.min(span.start, model.text.length))
-  const end = Math.max(start, Math.min(span.end, model.text.length))
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-    try {
-      el.setSelectionRange(start, end)
-    } catch {
-      // number and email inputs have no selection range
-    }
-    return
-  }
-  const selection = window.getSelection()
-  if (!selection) return
-  const range = document.createRange()
-  const from = domPosition(el, model, start)
-  const to = domPosition(el, model, end)
-  range.setStart(from.node, from.offset)
-  range.setEnd(to.node, to.offset)
-  selection.removeAllRanges()
-  selection.addRange(range)
-  await sleep(30)
-}
+import type { Span } from './span.ts'
+import { DOCS_MISSING, docsEditor, editTarget, isSpace, lastWordsOf, lineEndOf, lineStartOf, modelOf, paragraphAt, setSpan, spanOf } from './span.ts'
+import { dispatchKey, docsSelectDocument, docsType } from './keys.ts'
+import { typeAtSelection } from './typing.ts'
 
 // The text rules: pure functions of the text and an offset.
 
 const WORD_CHAR = /[\p{L}\p{N}'’-]/u
 const isWordChar = (ch: string | undefined): boolean => ch !== undefined && WORD_CHAR.test(ch)
-export const isSpace = (ch: string | undefined): boolean => ch === ' ' || ch === '\t'
 const SENTENCE_MARK = /[.!?…]/u
-
-export function lineStartOf(text: string, pos: number): number {
-  return text.lastIndexOf('\n', pos - 1) + 1
-}
-
-export function lineEndOf(text: string, pos: number): number {
-  const i = text.indexOf('\n', pos)
-  return i < 0 ? text.length : i
-}
 
 /** The start of the sentence the caret is in; from a sentence's very start, the one before. */
 function sentenceStartOf(text: string, pos: number): number {
@@ -210,35 +87,6 @@ function lastSentenceOf(text: string): Span {
   return { start: end < 0 ? 0 : end + 1, end: text.length }
 }
 
-/** The caret after one arrow, Home or End: lines by the text's line breaks, keeping the column. */
-export function moveBy(text: string, span: Span, key: PressableKey): number {
-  const collapsed = span.start === span.end
-  switch (key) {
-    case 'ArrowLeft':
-      return collapsed ? Math.max(0, span.start - 1) : span.start
-    case 'ArrowRight':
-      return collapsed ? Math.min(text.length, span.end + 1) : span.end
-    case 'Home':
-      return lineStartOf(text, span.start)
-    case 'End':
-      return lineEndOf(text, span.end)
-    case 'ArrowUp': {
-      const start = lineStartOf(text, span.start)
-      if (start === 0) return 0
-      const above = lineStartOf(text, start - 1)
-      return Math.min(above + (span.start - start), start - 1)
-    }
-    case 'ArrowDown': {
-      const end = lineEndOf(text, span.end)
-      if (end >= text.length) return text.length
-      const below = end + 1
-      return Math.min(below + (span.end - lineStartOf(text, span.end)), lineEndOf(text, below))
-    }
-    default:
-      return span.end
-  }
-}
-
 function escapeForRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -290,46 +138,7 @@ function joinAtCaret(text: string, span: Span, spoken: string): string {
   const body = startsSentence(text, span.start) ? first.toLocaleUpperCase() + spoken.slice(1) : keeps ? spoken : first.toLocaleLowerCase() + spoken.slice(1)
   return `${spaceBefore ? ' ' : ''}${body}${spaceAfter ? ' ' : ''}`
 }
-
-/** The field the editing commands act on: the armed one, else the focused one, else the box in front. */
-export function editTarget(site: Site | null): HTMLElement | null {
-  return fieldToClear(site) ?? findMessageBox(site)
-}
-
-export const DOCS_MISSING = 'The Google Docs editor was not found. Click into the document first.'
 const DOCS_NO_TEXT = 'Google Docs has no text Ütle can read. Say the keys instead: "sõna tagasi", "rea algusesse", "kustuta täht", "võta tagasi".'
-
-/**
- * Google Docs draws its page on a canvas; its keyboard target is a contenteditable inside the
- * `.docs-texteventtarget-iframe` document. null off Docs; 'missing' on Docs when it is not there.
- */
-export function docsEditor(): HTMLElement | null | 'missing' {
-  if (location.hostname !== 'docs.google.com') return null
-  try {
-    const frame = document.querySelector<HTMLIFrameElement>('iframe.docs-texteventtarget-iframe')
-    const doc = frame?.contentDocument ?? null
-    const el = doc?.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable]') ?? doc?.body ?? null
-    return el ?? 'missing'
-  } catch {
-    return 'missing'
-  }
-}
-
-/** Types into Docs' keyboard target one character at a time, as Docs reads keypress events. */
-export function docsType(el: HTMLElement, text: string): void {
-  el.focus()
-  for (const ch of text) {
-    if (ch === '\n') {
-      dispatchKey(el, 'Enter')
-      continue
-    }
-    const code = ch.codePointAt(0) ?? 0
-    const init = { key: ch, code: '', keyCode: code, which: code, charCode: code, bubbles: true, cancelable: true, composed: true }
-    el.dispatchEvent(new KeyboardEvent('keydown', { ...init, charCode: 0 }))
-    el.dispatchEvent(new KeyboardEvent('keypress', init))
-    el.dispatchEvent(new KeyboardEvent('keyup', { ...init, charCode: 0 }))
-  }
-}
 
 /** On Docs the caret moves by keys: start and end of the text (Ctrl+Home/End), of the line (Home/End), a word (Ctrl+Arrow). */
 function docsCaret(el: HTMLElement, to: CaretTarget): BrowserResult {

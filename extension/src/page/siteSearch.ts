@@ -8,7 +8,8 @@ import type { PageResult } from './common.ts'
 import { fail, leaving, ok, sleep } from './common.ts'
 import { openRow } from './conversation.ts'
 import { DIALOG, clean } from './items.ts'
-import { emptyField, pressEnter, typeAtSelection, waitFor } from './messageBox.ts'
+import { pressEnter } from './messageBox.ts'
+import { emptyField, typeAtSelection, waitFor } from './typing.ts'
 
 /** siteSearch: how long a search field may take to appear. */
 const SEARCH_FIELD_MS = 1000
