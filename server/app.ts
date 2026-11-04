@@ -9,15 +9,15 @@ import { LOCAL_USER, authState, httpUser, tokenUsers, upgradeUser } from './auth
 import type { TokenUser } from './auth.ts'
 import { pageIntent } from './intent.ts'
 import { addresseeAnswer } from './addressee.ts'
-import { InterpretError } from './interpret.ts'
-import type { InterpretErrorCode } from './interpret.ts'
+import { ApiError } from './apiError.ts'
+import type { ApiErrorCode } from './apiError.ts'
 import { modelFromEnv, modelStatus } from './model/index.ts'
 import { keyLine, keySource } from './keySource.ts'
 import { profilePath, profileSummary } from './speaker.ts'
 
 const MAX_BODY_BYTES = 1_000_000
 
-const STATUS: Record<InterpretErrorCode, number> = {
+const STATUS: Record<ApiErrorCode, number> = {
   bad_request: 400,
   upstream_rejected: 502,
   upstream_unavailable: 502,
@@ -44,7 +44,7 @@ function readBody(req: IncomingMessage): Promise<string> {
     req.on('data', (chunk: Buffer) => {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        reject(new InterpretError('bad_request', 'The request is too large.'))
+        reject(new ApiError('bad_request', 'The request is too large.'))
         req.destroy()
         return
       }
@@ -88,18 +88,18 @@ function envLocalText(root: string): string | null {
   }
 }
 
-function toKnownError(error: unknown): InterpretError {
-  return error instanceof InterpretError
+function toKnownError(error: unknown): ApiError {
+  return error instanceof ApiError
     ? error
-    : new InterpretError('upstream_rejected', 'The server has no working Anthropic credentials.')
+    : new ApiError('upstream_rejected', 'The server has no working Anthropic credentials.')
 }
 
 async function jsonBody(req: IncomingMessage): Promise<unknown> {
   try {
     return JSON.parse(await readBody(req))
   } catch (error) {
-    if (error instanceof InterpretError) throw error
-    throw new InterpretError('bad_request', 'The request body is not JSON.')
+    if (error instanceof ApiError) throw error
+    throw new ApiError('bad_request', 'The request body is not JSON.')
   }
 }
 
@@ -170,7 +170,7 @@ export function attachUtleApi(httpServer: EventEmitter | null, mount: Mount, opt
     void (async () => {
       try {
         const input = await jsonBody(req)
-        if (!configured.ready) throw new InterpretError('upstream_rejected', 'no_key')
+        if (!configured.ready) throw new ApiError('upstream_rejected', 'no_key')
         send(res, 200, await pageIntent(input, { model: configured.model, careful: configured.careful }))
       } catch (error) {
         const known = toKnownError(error)
@@ -188,7 +188,7 @@ export function attachUtleApi(httpServer: EventEmitter | null, mount: Mount, opt
     void (async () => {
       try {
         const input = await jsonBody(req)
-        if (!configured.ready) throw new InterpretError('upstream_rejected', 'no_key')
+        if (!configured.ready) throw new ApiError('upstream_rejected', 'no_key')
         send(res, 200, await addresseeAnswer(input, { model: configured.model }))
       } catch (error) {
         const known = toKnownError(error)

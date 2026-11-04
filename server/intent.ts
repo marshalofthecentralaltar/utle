@@ -1,7 +1,7 @@
 import { IntentRequestSchema, pageIntentFrom } from '../src/core/pageIntent.ts'
 import type { IntentAnswer, IntentRequest } from '../src/core/pageIntent.ts'
 import { STRINGS } from '../src/core/strings.ts'
-import { InterpretError } from './interpret.ts'
+import { ApiError } from './apiError.ts'
 import { ANSWER_TOOL, CAREFUL_PROMPT, INTENT_SYSTEM_PROMPT, intentUserMessage } from './intentPrompt.ts'
 import { ModelError, modelTool } from './model/types.ts'
 import type { Model, ModelAsk, ModelReplyNeutral } from './model/types.ts'
@@ -56,19 +56,19 @@ function withoutNulls(value: unknown): unknown {
 }
 
 /** The door's failure as the route's error; a rejected key keeps the message no_key, which the extension reads. */
-function toIntentError(error: unknown): InterpretError {
-  if (error instanceof InterpretError) return error
-  if (!(error instanceof ModelError)) return new InterpretError('upstream_unavailable', 'The assistant is unreachable.')
+function toIntentError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error
+  if (!(error instanceof ModelError)) return new ApiError('upstream_unavailable', 'The assistant is unreachable.')
   switch (error.kind) {
     case 'timeout':
-      return new InterpretError('timeout', error.message)
+      return new ApiError('timeout', error.message)
     case 'no_key':
-      return new InterpretError('upstream_rejected', 'no_key')
+      return new ApiError('upstream_rejected', 'no_key')
     case 'rejected':
-      return new InterpretError('upstream_rejected', error.message)
+      return new ApiError('upstream_rejected', error.message)
     case 'busy':
     case 'unreachable':
-      return new InterpretError('upstream_unavailable', error.message)
+      return new ApiError('upstream_unavailable', error.message)
   }
 }
 
@@ -161,7 +161,7 @@ export function intentAsk(request: IntentRequest): ModelAsk {
 export async function pageIntent(input: unknown, deps: { model: Model; careful?: Model }): Promise<IntentAnswer> {
   const parsed = IntentRequestSchema.safeParse(input)
   if (!parsed.success || parsed.data.utterance.trim() === '') {
-    throw new InterpretError('bad_request', 'The request is malformed.')
+    throw new ApiError('bad_request', 'The request is malformed.')
   }
   const request = parsed.data
   const started = Date.now()
