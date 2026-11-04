@@ -795,7 +795,12 @@ verdict) are pure in `engine/goalMachine.ts`. `engine/machine.test.ts` is the tr
 - `npm run check` is typecheck, lint, test, shape, cycles, ext. `npm run shape` (`scripts/shape.ts`) prints every function over
   150 lines or complexity 40 and fails on one not in `scripts/shape.allow.json`; `npm run cycles` (`scripts/cycles.ts`) runs madge
   and fails on an import cycle not in `scripts/cycles.allow.json`. `.github/workflows/check.yml` runs the gate and this suite under xvfb on GitHub.
-- `npx tsx extension/test/run.ts`: every browser command, including `readBox`, `setText`,
+- Unit tests by behaviour (round 13): `extension/src/engine/test/`, `src/core/inpage/test/`, `server/asrSession/test/` and
+  `src/speech/local/test/`, one file per behaviour with the shared fakes and setups in each folder's `builders.ts`.
+- `npx tsx extension/test/run.ts`: the runner (the browser, the fixture server, the case list, PASS/FAIL, the exit code);
+  the cases are in `extension/test/run/*.ts`, one file per command family (`tabs.ts`, `box.ts`, `scroll.ts`, `page.ts`,
+  `messaging.ts`, `mail.ts`, `fields.ts`, `editing.ts`, `strip.ts`, `settings.ts`, `places.ts`, `reading.ts`,
+  `welcome.ts`, `failures.ts`, with `context.ts` and `harness.ts`). Every browser command, including `readBox`, `setText`,
   `pressSend`, the M7 page commands (`readPage`, `clickItem`, `focusItem`, `siteSearch`, `media`,
   `pressKey`, `clearField`, `arm`, `bar`), the round 3 scroll modes (a page is 80% of the view, a little
   a third, slow about 90 px/s until `stop`) and the editing commands (`caret`, `select`, `typeText`,

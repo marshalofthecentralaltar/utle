@@ -10,8 +10,12 @@ unpacked.
 
 - `HANDOFF.md`: current state, known faults, what is and is not verified.
 - `docs/PRODUCT.md`: what the product is, in plain words.
-- `docs/ARCHITECTURE.md` is the spec; sections 21 onward describe what is built, 1 to 20 are
-  history. When code and spec disagree, one of them is a bug: fix the spec first, then the code.
+- `docs/ARCHITECTURE.md` is the spec: the system as it is now. When code and spec disagree, one of them
+  is a bug: fix the spec first, then the code.
+- `docs/adr/`: the decisions that still bind, one page each, with the measurement that decided them.
+- `docs/history/`: `rounds.md` is the old spec round by round (a citation "ARCHITECTURE N.M" means its
+  section N.M; the map at its top says where each part is described now); `handoff-rounds.md` is the old
+  HANDOFF body, round by round.
 - `extension/README.md`: build, load, use and test the extension.
 - `docs/plans/` holds the implementation plan for each milestone.
 
@@ -35,8 +39,8 @@ unpacked.
 - `npm run dev` runs the dev server: the API and the speech model at `ws://localhost:5173/api/asr` (no page since round 12).
 - `npm run model` downloads TalTech's speech model into `models/` (once).
 - `npm run ext` bundles `extension/src/` into `extension/dist/`; reload the extension after it.
-- `npm run check` is the gate: typecheck, lint, test, extension build.
-- `npx tsx extension/test/run.ts` runs every browser command in Chromium.
+- `npm run check` is the gate: typecheck, lint, test, shape, cycles, extension build.
+- `npx tsx extension/test/run.ts` runs every browser command in Chromium (a runner over `extension/test/run/*.ts`, one file per command family).
 - `UTLE_REAL=1 npx tsx extension/test/voice.ts` (PowerShell: `$env:UTLE_REAL=1; npx tsx extension/test/voice.ts`) runs recorded speech through the real model and the real command logic (without `UTLE_REAL=1` it uses a stand-in); needs `npx vite --port 5193 --strictPort`.
 - `npx tsx scripts/intent-eval.ts` runs the intent cases through `/api/intent`'s model against fake pages and ends with the cost table ($ per completed task); `UTLE_MODEL` picks the model as the server does.
 
