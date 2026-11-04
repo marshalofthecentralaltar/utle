@@ -14,6 +14,7 @@ import { phraseLine, voiceTestLine } from './voiceLines.ts'
 import { mountStrip } from './strip.ts'
 import { guardStore, readinessFrom } from '../../src/core/guard.ts'
 import type { GuardReadiness } from '../../src/core/guard.ts'
+import { onChange, read, readAll, remove, write } from './settings.ts'
 
 const W = STRINGS.et.welcome
 const WE = STRINGS.en.welcome
@@ -109,71 +110,122 @@ function card(n: number, id: string, title: string, titleEn: string, body: strin
   return { section, result }
 }
 
-const done = { mic: false, server: false, demo: false, voice: false, check: false, guard: false }
-/** Round 10 (31.7): what he chose on card 5. */
-let guardChoice: 'owner' | 'all' | '' = ''
-/** Card 5, once it is made: the cards above it tick it. */
-let readyCard: Card | null = null
+/**
+ * Round 13 (EDGES): the page in one object, made by main() and passed to whatever reads or writes
+ * it: each card's elements, what is done, and what the cards follow.
+ */
+interface WelcomePage {
+  done: { mic: boolean; server: boolean; demo: boolean; voice: boolean; check: boolean; guard: boolean }
+  mic: { card: Card; button: HTMLButtonElement }
+  server: ServerCard
+  voice: VoiceCard
+  check: Card
+  guard: { card: Card; on: HTMLButtonElement; all: HTMLButtonElement }
+  demo: { card: Card; box: HTMLTextAreaElement }
+  /** Card 7: the cards above it tick it. */
+  ready: Card
+  /** Card 2: "Teises arvutis" was chosen, so the fields are stored. */
+  hostedChosen: boolean
+  /** Card 3: the phrases are being read, and the count was seen at 0 or more since the start. */
+  reading: boolean
+  readingSeen: boolean
+  /** Card 4: the voice tests counted so far (-1 until the first state). */
+  testsSeen: number
+  /** Round 10 (31.7): what he chose on card 5. */
+  guardChoice: 'owner' | 'all' | ''
+  /** Round 11 (F1): the readiness the offscreen document last reported (the strip state's voiceReady). */
+  voiceReady: GuardReadiness | undefined
+  /** Whether only-owner is in force now (guardOn): the voice test knew him, or the server says ready. */
+  guardInForce: boolean
+  /** Card 6: the demo box's words as last seen, and when they last changed. */
+  lastText: string
+  changedAt: number
+  /** This tab's id once known (page commands are for this tab only). */
+  myId: number | null
+}
+
+interface ServerCard {
+  card: Card
+  local: HTMLButtonElement
+  hosted: HTMLButtonElement
+  fields: HTMLDivElement
+  note: HTMLParagraphElement
+  noteEn: HTMLParagraphElement
+  address: HTMLInputElement
+  token: HTMLInputElement
+}
+
+interface VoiceCard {
+  card: Card
+  step: HTMLParagraphElement
+  phrase: HTMLParagraphElement
+  feedback: HTMLParagraphElement
+}
 
 function show(c: Card, line: string, ok = false): void {
   c.result.textContent = line
   c.result.classList.toggle('ok', ok)
 }
 
-function mark(c: Card, on: boolean): void {
+function mark(page: WelcomePage, c: Card, on: boolean): void {
   c.section.dataset.done = String(on)
-  readyCheck()
+  readyCheck(page)
 }
 
 // ---------- the page ----------
 
-document.title = `Ütle: ${W.title.toLocaleLowerCase('et')}`
-setText('title', W.title)
-setText('titleEn', WE.title)
-setText('intro', W.intro)
-setText('introEn', WE.intro)
-setText('how', W.how)
+function labels(): void {
+  document.title = `Ütle: ${W.title.toLocaleLowerCase('et')}`
+  setText('title', W.title)
+  setText('titleEn', WE.title)
+  setText('intro', W.intro)
+  setText('introEn', WE.intro)
+  setText('how', W.how)
+}
 
 // ---------- 1. Mikrofon ----------
 
-const mic = card(1, 'stepMic', W.micTitle, WE.micTitle, W.micBody, WE.micBody, () => void askMic())
-const micButton = choice('micAsk', W.micAsk, WE.micAsk, () => void askMic())
-const micRow = document.createElement('div')
-micRow.className = 'choices'
-micRow.append(micButton)
-mic.section.append(micRow, mic.result)
-
-function micGranted(): void {
-  if (!done.mic) send({ type: 'utle-mic-granted' })
-  done.mic = true
-  show(mic, W.micGranted, true)
-  mark(mic, true)
+function micCard(onAsk: () => void): WelcomePage['mic'] {
+  const mic = card(1, 'stepMic', W.micTitle, WE.micTitle, W.micBody, WE.micBody, onAsk)
+  const micButton = choice('micAsk', W.micAsk, WE.micAsk, onAsk)
+  const micRow = document.createElement('div')
+  micRow.className = 'choices'
+  micRow.append(micButton)
+  mic.section.append(micRow, mic.result)
+  return { card: mic, button: micButton }
 }
 
-function micBlocked(): void {
-  done.mic = false
-  show(mic, W.micDenied)
-  const name = micButton.querySelector('.name')
-  const sub = micButton.querySelector('.sub')
+function micGranted(page: WelcomePage): void {
+  if (!page.done.mic) send({ type: 'utle-mic-granted' })
+  page.done.mic = true
+  show(page.mic.card, W.micGranted, true)
+  mark(page, page.mic.card, true)
+}
+
+function micBlocked(page: WelcomePage): void {
+  page.done.mic = false
+  show(page.mic.card, W.micDenied)
+  const name = page.mic.button.querySelector('.name')
+  const sub = page.mic.button.querySelector('.sub')
   if (name) name.textContent = text.permissionRetry
   if (sub) sub.textContent = en.permissionRetry
-  mark(mic, false)
+  mark(page, page.mic.card, false)
 }
 
-async function askMic(): Promise<void> {
-  show(mic, '')
+async function askMic(page: WelcomePage): Promise<void> {
+  show(page.mic.card, '')
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     stream.getTracks().forEach((track) => track.stop())
   } catch {
-    micBlocked()
+    micBlocked(page)
     return
   }
-  micGranted()
+  micGranted(page)
 }
 
 /** On load: granted ticks at once, prompt asks (Chrome's own question), denied says how to allow it. */
-async function micOnLoad(): Promise<void> {
+async function micOnLoad(page: WelcomePage): Promise<void> {
   let status: PermissionStatus | null = null
   try {
     status = await navigator.permissions.query({ name: 'microphone' as PermissionName })
@@ -182,121 +234,129 @@ async function micOnLoad(): Promise<void> {
   }
   if (status) {
     status.addEventListener('change', () => {
-      if (status?.state === 'granted') micGranted()
-      else if (status?.state === 'denied') micBlocked()
+      if (status?.state === 'granted') micGranted(page)
+      else if (status?.state === 'denied') micBlocked(page)
     })
   }
-  if (status?.state === 'granted') micGranted()
-  else if (status?.state === 'denied') micBlocked()
-  else await askMic()
+  if (status?.state === 'granted') micGranted(page)
+  else if (status?.state === 'denied') micBlocked(page)
+  else await askMic(page)
 }
 
 // ---------- 2. Server ----------
 
-const server = card(2, 'stepServer', W.serverTitle, WE.serverTitle, W.serverBody, WE.serverBody, () => void testServer())
-const where = document.createElement('div')
-where.className = 'choices'
-const local = choice('serverLocal', W.choiceLocal, WE.choiceLocal, () => void chooseLocal())
-const hosted = choice('serverHosted', W.choiceHosted, WE.choiceHosted, () => chooseHosted())
-where.append(local, hosted)
-const whereNote = document.createElement('p')
-whereNote.className = 'note'
-whereNote.id = 'serverNote'
-// The English on its own dim line under the Estonian, as everywhere on the page.
-const whereNoteEn = document.createElement('p')
-whereNoteEn.className = 'en'
-whereNoteEn.id = 'serverNoteEn'
-const fields = document.createElement('div')
-fields.className = 'fields'
-fields.id = 'serverFields'
-const field = (id: string, label: string, type: string, placeholder: string): HTMLInputElement => {
-  const l = document.createElement('label')
-  l.htmlFor = id
-  l.textContent = label
-  const input = document.createElement('input')
-  input.id = id
-  input.type = type
-  input.placeholder = placeholder
-  input.autocomplete = 'off'
-  input.spellcheck = false
-  dwellable(input, () => input.focus())
-  fields.append(l, input)
-  return input
+function serverCard(on: { test(): void; local(): void; hosted(): void }): ServerCard {
+  const server = card(2, 'stepServer', W.serverTitle, WE.serverTitle, W.serverBody, WE.serverBody, on.test)
+  const where = document.createElement('div')
+  where.className = 'choices'
+  const local = choice('serverLocal', W.choiceLocal, WE.choiceLocal, on.local)
+  const hosted = choice('serverHosted', W.choiceHosted, WE.choiceHosted, on.hosted)
+  where.append(local, hosted)
+  const whereNote = document.createElement('p')
+  whereNote.className = 'note'
+  whereNote.id = 'serverNote'
+  // The English on its own dim line under the Estonian, as everywhere on the page.
+  const whereNoteEn = document.createElement('p')
+  whereNoteEn.className = 'en'
+  whereNoteEn.id = 'serverNoteEn'
+  const fields = document.createElement('div')
+  fields.className = 'fields'
+  fields.id = 'serverFields'
+  const field = (id: string, label: string, type: string, placeholder: string): HTMLInputElement => {
+    const l = document.createElement('label')
+    l.htmlFor = id
+    l.textContent = label
+    const input = document.createElement('input')
+    input.id = id
+    input.type = type
+    input.placeholder = placeholder
+    input.autocomplete = 'off'
+    input.spellcheck = false
+    dwellable(input, () => input.focus())
+    fields.append(l, input)
+    return input
+  }
+  const address = field('asrUrl', `${text.serverAddress} · ${en.serverAddress}`, 'url', 'wss://…/api/asr')
+  const token = field('serverToken', `${text.serverToken} · ${en.serverToken}`, 'password', '')
+  const testRow = document.createElement('div')
+  testRow.className = 'choices'
+  testRow.append(choice('serverTest', text.serverTest, en.serverTest, on.test))
+  server.section.append(where, whereNote, whereNoteEn, fields, testRow, server.result)
+  return { card: server, local, hosted, fields, note: whereNote, noteEn: whereNoteEn, address, token }
 }
-const address = field('asrUrl', `${text.serverAddress} · ${en.serverAddress}`, 'url', 'wss://…/api/asr')
-const token = field('serverToken', `${text.serverToken} · ${en.serverToken}`, 'password', '')
-const testRow = document.createElement('div')
-testRow.className = 'choices'
-testRow.append(choice('serverTest', text.serverTest, en.serverTest, () => void testServer()))
-server.section.append(where, whereNote, whereNoteEn, fields, testRow, server.result)
 
-let hostedChosen = false
-function pressWhere(isHosted: boolean): void {
-  hostedChosen = isHosted
-  local.setAttribute('aria-pressed', String(!isHosted))
-  hosted.setAttribute('aria-pressed', String(isHosted))
-  fields.hidden = !isHosted
-  whereNote.textContent = isHosted ? W.choiceHostedNote : W.choiceLocalNote
-  whereNoteEn.textContent = isHosted ? WE.choiceHostedNote : WE.choiceLocalNote
+function pressWhere(page: WelcomePage, isHosted: boolean): void {
+  const s = page.server
+  page.hostedChosen = isHosted
+  s.local.setAttribute('aria-pressed', String(!isHosted))
+  s.hosted.setAttribute('aria-pressed', String(isHosted))
+  s.fields.hidden = !isHosted
+  s.note.textContent = isHosted ? W.choiceHostedNote : W.choiceLocalNote
+  s.noteEn.textContent = isHosted ? WE.choiceHostedNote : WE.choiceLocalNote
 }
 
 /** Samas arvutis: the stored address and token go, so the local default holds; then it is tried. */
-async function chooseLocal(): Promise<void> {
-  pressWhere(false)
-  address.value = ''
-  token.value = ''
-  await chrome.storage.local.remove(['asrUrl', 'serverToken']).catch(() => undefined)
-  await testServer()
+async function chooseLocal(page: WelcomePage): Promise<void> {
+  pressWhere(page, false)
+  page.server.address.value = ''
+  page.server.token.value = ''
+  await remove(['asrUrl', 'serverToken']).catch(() => undefined)
+  await testServer(page)
 }
 
-function chooseHosted(): void {
-  pressWhere(true)
-  show(server, '')
-  address.focus()
+function chooseHosted(page: WelcomePage): void {
+  pressWhere(page, true)
+  show(page.server.card, '')
+  page.server.address.focus()
 }
 
 /** Stores the fields (hosted only); false when the address is not a ws:// or wss:// address. */
-async function storeServer(): Promise<boolean> {
-  if (!hostedChosen) return true
-  const value = address.value.trim()
+async function storeServer(page: WelcomePage): Promise<boolean> {
+  if (!page.hostedChosen) return true
+  const value = page.server.address.value.trim()
   if (value !== '' && !isSocketAddress(value)) {
-    show(server, text.notAnAddress(value))
+    show(page.server.card, text.notAnAddress(value))
     return false
   }
-  if (value === '') await chrome.storage.local.remove('asrUrl')
-  else await chrome.storage.local.set({ asrUrl: value })
-  const secret = token.value.trim()
-  if (secret === '') await chrome.storage.local.remove('serverToken')
-  else await chrome.storage.local.set({ serverToken: secret })
+  if (value === '') await remove('asrUrl')
+  else await write({ asrUrl: value })
+  const secret = page.server.token.value.trim()
+  if (secret === '') await remove('serverToken')
+  else await write({ serverToken: secret })
   return true
 }
 
 /** "Proovi ühendust": GET /api/status through the settings page's path; the result goes to the strip's dot too. */
-async function testServer(): Promise<void> {
-  if (!(await storeServer())) return
+async function testServer(page: WelcomePage): Promise<void> {
+  if (!(await storeServer(page))) return
+  const server = page.server.card
+  const voice = page.voice.card
   show(server, text.serverChecking)
-  const connection = connectionFrom(await chrome.storage.local.get([...CONNECTION_KEYS]))
+  const connection = connectionFrom(await readAll(CONNECTION_KEYS))
   const check = await serverCheck(serverUrl(connection.asrUrl, '/api/status'), connection.token)
   send({ type: 'utle-state', patch: { connection: connectionOf(check.state) } })
-  done.server = check.state === 'live' || check.state === 'no_key'
+  page.done.server = check.state === 'live' || check.state === 'no_key'
   if (check.state === 'bad_token') show(server, text.serverWrongToken)
   else if (check.state === 'unreachable') show(server, `${text.serverUnreachable} ${isHostedAddress(connection.asrUrl) ? W.hintHosted : W.hintLocal}`)
   else {
     const ok = text.serverOk(check.speech ?? { local: false }, check.state === 'live')
     show(server, check.profile ? `${ok} ${text.serverProfile(check.profile)}` : ok, true)
   }
-  mark(server, done.server)
-  done.voice = check.profile?.enrolled === true
-  mark(voice, done.voice)
-  if (done.voice) show(voice, W.voiceDone, true)
+  mark(page, server, page.done.server)
+  page.done.voice = check.profile?.enrolled === true
+  mark(page, voice, page.done.voice)
+  if (page.done.voice) show(voice, W.voiceDone, true)
 }
 
-void chrome.storage.local.get([...CONNECTION_KEYS]).then((stored) => {
-  const a = typeof stored.asrUrl === 'string' ? stored.asrUrl : ''
-  address.value = a
-  token.value = typeof stored.serverToken === 'string' ? stored.serverToken : ''
-  pressWhere(a.trim() !== '')
-})
+/** The fields as stored; a stored address means the server is elsewhere. */
+function serverAsStored(page: WelcomePage): void {
+  void readAll(CONNECTION_KEYS).then((stored) => {
+    const a = typeof stored.asrUrl === 'string' ? stored.asrUrl : ''
+    page.server.address.value = a
+    page.server.token.value = typeof stored.serverToken === 'string' ? stored.serverToken : ''
+    pressWhere(page, a.trim() !== '')
+  })
+}
 
 // ---------- 3. Õpeta mu hääl (round 10, 31.7: the voice first) ----------
 // The phrases one at a time, read aloud; after each the server says whether it counted it (enough
@@ -304,73 +364,74 @@ void chrome.storage.local.get([...CONNECTION_KEYS]).then((stored) => {
 // on them and keeps the old voice when it fails. The page follows the strip's state (enrolPhrases,
 // enrolProblem, enrolOutcome), which the offscreen document publishes.
 
-const voice = card(3, 'stepVoice', W.voiceTitle, WE.voiceTitle, W.voiceBody, WE.voiceBody, () => startVoice())
-const voiceStep = document.createElement('p')
-voiceStep.id = 'voiceStep'
-voiceStep.className = 'note'
-const voicePhrase = document.createElement('p')
-voicePhrase.id = 'voicePhrase'
-voicePhrase.className = 'phrase'
-const voiceFeedback = document.createElement('p')
-voiceFeedback.id = 'voiceFeedback'
-voiceFeedback.className = 'note'
-voiceFeedback.setAttribute('role', 'status')
-const voiceRow = document.createElement('div')
-voiceRow.className = 'choices'
-voiceRow.append(
-  choice('voiceStart', W.voiceStart, WE.voiceStart, () => startVoice()),
-  choice('voiceFinish', W.voiceFinish, WE.voiceFinish, () => send({ type: 'utle-enrol-finish' })),
-)
-voice.section.append(voiceStep, voicePhrase, voiceFeedback, voiceRow, voice.result)
-
-let reading = false
-let readingSeen = false
-function showVoicePhrase(at: number): void {
-  const index = Math.min(at, ENROL_PHRASES.length - 1)
-  voiceStep.textContent = W.voiceStep(index + 1, ENROL_PHRASES.length)
-  voicePhrase.textContent = ENROL_PHRASES[index] ?? ''
+function voiceCard(onStart: () => void): VoiceCard {
+  const voice = card(3, 'stepVoice', W.voiceTitle, WE.voiceTitle, W.voiceBody, WE.voiceBody, onStart)
+  const voiceStep = document.createElement('p')
+  voiceStep.id = 'voiceStep'
+  voiceStep.className = 'note'
+  const voicePhrase = document.createElement('p')
+  voicePhrase.id = 'voicePhrase'
+  voicePhrase.className = 'phrase'
+  const voiceFeedback = document.createElement('p')
+  voiceFeedback.id = 'voiceFeedback'
+  voiceFeedback.className = 'note'
+  voiceFeedback.setAttribute('role', 'status')
+  const voiceRow = document.createElement('div')
+  voiceRow.className = 'choices'
+  voiceRow.append(
+    choice('voiceStart', W.voiceStart, WE.voiceStart, onStart),
+    choice('voiceFinish', W.voiceFinish, WE.voiceFinish, () => send({ type: 'utle-enrol-finish' })),
+  )
+  voice.section.append(voiceStep, voicePhrase, voiceFeedback, voiceRow, voice.result)
+  return { card: voice, step: voiceStep, phrase: voicePhrase, feedback: voiceFeedback }
 }
-function startVoice(): void {
-  reading = true
-  readingSeen = false
-  show(voice, '')
-  voiceFeedback.textContent = text.scriptStart
-  showVoicePhrase(0)
+
+function showVoicePhrase(page: WelcomePage, at: number): void {
+  const index = Math.min(at, ENROL_PHRASES.length - 1)
+  page.voice.step.textContent = W.voiceStep(index + 1, ENROL_PHRASES.length)
+  page.voice.phrase.textContent = ENROL_PHRASES[index] ?? ''
+}
+function startVoice(page: WelcomePage): void {
+  page.reading = true
+  page.readingSeen = false
+  show(page.voice.card, '')
+  page.voice.feedback.textContent = text.scriptStart
+  showVoicePhrase(page, 0)
   send({ type: 'utle-enrol-script', phrases: ENROL_PHRASES.length })
 }
 
 // ---------- 4. Proovi minu häält ----------
 
-const check = card(4, 'stepCheck', W.testTitle, WE.testTitle, W.testBody, WE.testBody, () => startCheck())
-const checkSay = document.createElement('p')
-checkSay.id = 'checkSay'
-checkSay.className = 'phrase'
-checkSay.textContent = `${text.voiceTestSay} „${VERIFY_PHRASES[1] ?? ''}“`
-const checkRow = document.createElement('div')
-checkRow.className = 'choices'
-checkRow.append(choice('checkStart', W.testStart, WE.testStart, () => startCheck()))
-check.section.append(checkSay, checkRow, check.result)
+function checkCard(onStart: () => void): Card {
+  const check = card(4, 'stepCheck', W.testTitle, WE.testTitle, W.testBody, WE.testBody, onStart)
+  const checkSay = document.createElement('p')
+  checkSay.id = 'checkSay'
+  checkSay.className = 'phrase'
+  checkSay.textContent = `${text.voiceTestSay} „${VERIFY_PHRASES[1] ?? ''}“`
+  const checkRow = document.createElement('div')
+  checkRow.className = 'choices'
+  checkRow.append(choice('checkStart', W.testStart, WE.testStart, onStart))
+  check.section.append(checkSay, checkRow, check.result)
+  return check
+}
 
-let testsSeen = -1
-function startCheck(): void {
-  show(check, text.voiceTestSay)
+function startCheck(page: WelcomePage): void {
+  show(page.check, text.voiceTestSay)
   send({ type: 'utle-voice-test' })
 }
 
 // ---------- 5. Kuula ainult mind ----------
 
-const guard = card(5, 'stepGuard', W.guardTitle, WE.guardTitle, W.guardBody, WE.guardBody, () => void guardOn())
-const guardOnButton = choice('guardOn', W.guardOn, W.guardOnSub, () => void guardOn())
-const guardAllButton = choice('guardAll', W.guardAll, W.guardAllSub, () => void guardAll())
-const guardRow = document.createElement('div')
-guardRow.className = 'choices'
-guardRow.append(guardOnButton, guardAllButton)
-guard.section.append(guardRow, guard.result)
-
-/** Round 11 (F1): the readiness the offscreen document last reported (the strip state's voiceReady). */
-let voiceReady: GuardReadiness | undefined
-/** Whether only-owner is in force now (guardOn): the voice test knew him, or the server says ready. */
-let guardInForce = false
+function guardCard(on: { on(): void; all(): void }): WelcomePage['guard'] {
+  const guard = card(5, 'stepGuard', W.guardTitle, WE.guardTitle, W.guardBody, WE.guardBody, on.on)
+  const guardOnButton = choice('guardOn', W.guardOn, W.guardOnSub, on.on)
+  const guardAllButton = choice('guardAll', W.guardAll, W.guardAllSub, on.all)
+  const guardRow = document.createElement('div')
+  guardRow.className = 'choices'
+  guardRow.append(guardOnButton, guardAllButton)
+  guard.section.append(guardRow, guard.result)
+  return { card: guard, on: guardOnButton, all: guardAllButton }
+}
 
 /**
  * Round 11 (F1, 31.7): "Lülita sisse" is kept as his wish (onlyOwnerWanted) at any time, but the
@@ -378,164 +439,203 @@ let guardInForce = false
  * no voice the gate would drop everything he says, and nothing by voice could undo it. Until then
  * the card says it waits, and every voice is heard.
  */
-async function guardOn(): Promise<void> {
-  const store = guardStore(true, done.check ? 'ready' : voiceReady)
-  await chrome.storage.local.set({ ...store }).catch(() => undefined)
-  guardChoice = 'owner'
-  guardInForce = store.onlyOwner
-  guardOnButton.setAttribute('aria-pressed', 'true')
-  guardAllButton.setAttribute('aria-pressed', 'false')
-  show(guard, store.onlyOwner ? W.guardOnDone : text.guardWaiting, store.onlyOwner)
-  mark(guard, true)
+async function guardOn(page: WelcomePage): Promise<void> {
+  const store = guardStore(true, page.done.check ? 'ready' : page.voiceReady)
+  await write({ ...store }).catch(() => undefined)
+  page.guardChoice = 'owner'
+  page.guardInForce = store.onlyOwner
+  page.guard.on.setAttribute('aria-pressed', 'true')
+  page.guard.all.setAttribute('aria-pressed', 'false')
+  show(page.guard.card, store.onlyOwner ? W.guardOnDone : text.guardWaiting, store.onlyOwner)
+  mark(page, page.guard.card, true)
 }
 
 /** All voices: allowed at any time, and said plainly to be without protection. */
-async function guardAll(): Promise<void> {
-  await chrome.storage.local.set({ ...guardStore(false, voiceReady) }).catch(() => undefined)
-  guardInForce = false
-  guardChoice = 'all'
-  guardOnButton.setAttribute('aria-pressed', 'false')
-  guardAllButton.setAttribute('aria-pressed', 'true')
-  show(guard, W.guardAllDone)
-  mark(guard, true)
+async function guardAll(page: WelcomePage): Promise<void> {
+  await write({ ...guardStore(false, page.voiceReady) }).catch(() => undefined)
+  page.guardInForce = false
+  page.guardChoice = 'all'
+  page.guard.on.setAttribute('aria-pressed', 'false')
+  page.guard.all.setAttribute('aria-pressed', 'true')
+  show(page.guard.card, W.guardAllDone)
+  mark(page, page.guard.card, true)
 }
 
 /** The strip's state, published by the offscreen document: the phrases, their problems, the outcome, the voice test. */
-function followVoice(state: StripState | undefined): void {
+function followVoice(page: WelcomePage, state: StripState | undefined): void {
   if (!state) return
   // Round 11 (F1): a wish that waited is put in force once the voice is ready, and the card says so.
-  voiceReady = readinessFrom(state.voiceReady)
-  if (guardChoice === 'owner' && !guardInForce && voiceReady === 'ready') void guardOn()
-  if (reading) {
+  page.voiceReady = readinessFrom(state.voiceReady)
+  if (page.guardChoice === 'owner' && !page.guardInForce && page.voiceReady === 'ready') void guardOn(page)
+  if (page.reading) {
     if (state.enrolPhrases >= 0) {
-      readingSeen = true
-      showVoicePhrase(state.enrolPhrases)
-      voiceFeedback.textContent = state.enrolProblem !== '' ? phraseLine(state.enrolProblem, text) : text.scriptStart
-    } else if (readingSeen) {
-      reading = false
-      voiceFeedback.textContent = ''
-      done.voice = state.enrolOutcome === 'ok'
-      show(voice, state.line, done.voice)
-      mark(voice, done.voice)
+      page.readingSeen = true
+      showVoicePhrase(page, state.enrolPhrases)
+      page.voice.feedback.textContent = state.enrolProblem !== '' ? phraseLine(state.enrolProblem, text) : text.scriptStart
+    } else if (page.readingSeen) {
+      page.reading = false
+      page.voice.feedback.textContent = ''
+      page.done.voice = state.enrolOutcome === 'ok'
+      show(page.voice.card, state.line, page.done.voice)
+      mark(page, page.voice.card, page.done.voice)
     }
   }
-  if (testsSeen < 0) testsSeen = state.voiceTests
-  else if (state.voiceTests > testsSeen) {
-    testsSeen = state.voiceTests
+  if (page.testsSeen < 0) page.testsSeen = state.voiceTests
+  else if (state.voiceTests > page.testsSeen) {
+    page.testsSeen = state.voiceTests
     const result = state.voiceTest
     if (result === 'recognised' || result === 'not_recognised' || result === 'too_short' || result === 'noisy' || result === 'unavailable') {
-      done.check = result === 'recognised'
-      show(check, voiceTestLine(result, text), done.check)
-      mark(check, done.check)
-      if (done.check && guardChoice === 'owner' && !guardInForce) void guardOn()
+      page.done.check = result === 'recognised'
+      show(page.check, voiceTestLine(result, text), page.done.check)
+      mark(page, page.check, page.done.check)
+      if (page.done.check && page.guardChoice === 'owner' && !page.guardInForce) void guardOn(page)
     }
   }
 }
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'session' || !changes[STATE_KEY]) return
-  followVoice(changes[STATE_KEY].newValue as StripState | undefined)
-})
-void chrome.storage.session.get(STATE_KEY).then((stored) => followVoice(stored[STATE_KEY] as StripState | undefined))
+function followStrip(page: WelcomePage): void {
+  onChange([STATE_KEY], (changes) => {
+    if (!changes[STATE_KEY]) return
+    followVoice(page, changes[STATE_KEY].newValue)
+  })
+  void read(STATE_KEY).then((state) => followVoice(page, state))
+}
 
 // ---------- 6. Proovi ----------
 
-const demoCard = card(6, 'stepTry', W.tryTitle, WE.tryTitle, W.tryBody, WE.tryBody, () => armDemo())
-const demo = document.createElement('textarea')
-demo.id = 'demo'
-demo.rows = 2
-demo.setAttribute('aria-label', W.tryTitle)
-const demoRow = document.createElement('div')
-demoRow.className = 'choices'
-demoRow.append(choice('demoArm', W.tryArm, WE.tryArm, () => armDemo()))
-demoCard.section.append(demo, demoRow, demoCard.result)
-show(demoCard, W.tryWaiting)
+function demoCard(onArm: () => void): WelcomePage['demo'] {
+  const demoCard = card(6, 'stepTry', W.tryTitle, WE.tryTitle, W.tryBody, WE.tryBody, onArm)
+  const demo = document.createElement('textarea')
+  demo.id = 'demo'
+  demo.rows = 2
+  demo.setAttribute('aria-label', W.tryTitle)
+  const demoRow = document.createElement('div')
+  demoRow.className = 'choices'
+  demoRow.append(choice('demoArm', W.tryArm, WE.tryArm, onArm))
+  demoCard.section.append(demo, demoRow, demoCard.result)
+  show(demoCard, W.tryWaiting)
+  return { card: demoCard, box: demo }
+}
 
 /** The demo box is the armed box: dictation goes there (page.ts reads the same armed field). */
-function armDemo(): void {
-  armElement(demo)
-  demo.focus()
+function armDemo(page: WelcomePage): void {
+  armElement(page.demo.box)
+  page.demo.box.focus()
 }
 
 // A final has landed when the words have stood still for DEMO_SETTLE_MS (previews change as he speaks).
-let lastText = ''
-let changedAt = Date.now()
-setInterval(() => {
-  const now = demo.value
-  if (now !== lastText) {
-    lastText = now
-    changedAt = Date.now()
-    return
-  }
-  if (done.demo || now.trim() === '' || Date.now() - changedAt < DEMO_SETTLE_MS) return
-  done.demo = true
-  show(demoCard, W.tryWorks, true)
-  mark(demoCard, true)
-}, 200)
+function watchDemo(page: WelcomePage): void {
+  setInterval(() => {
+    const now = page.demo.box.value
+    if (now !== page.lastText) {
+      page.lastText = now
+      page.changedAt = Date.now()
+      return
+    }
+    if (page.done.demo || now.trim() === '' || Date.now() - page.changedAt < DEMO_SETTLE_MS) return
+    page.done.demo = true
+    show(page.demo.card, W.tryWorks, true)
+    mark(page, page.demo.card, true)
+  }, 200)
+}
 
 // ---------- 5. Valmis ----------
 
-const ready = card(7, 'stepReady', W.readyTitle, WE.readyTitle, W.readyBody, WE.readyBody, () => void openHelp())
-const list = document.createElement('ul')
-list.className = 'examples'
-for (const example of text.examples.slice(0, 3)) {
-  const li = document.createElement('li')
-  li.textContent = example
-  list.append(li)
+function readyCard(): Card {
+  const ready = card(7, 'stepReady', W.readyTitle, WE.readyTitle, W.readyBody, WE.readyBody, () => void openHelp())
+  const list = document.createElement('ul')
+  list.className = 'examples'
+  for (const example of text.examples.slice(0, 3)) {
+    const li = document.createElement('li')
+    li.textContent = example
+    list.append(li)
+  }
+  const readyRow = document.createElement('div')
+  readyRow.className = 'choices'
+  readyRow.append(
+    choice('readyHelp', W.help, WE.help, () => void openHelp()),
+    choice('readySettings', text.settings, en.settings, () => void chrome.runtime.openOptionsPage()),
+  )
+  ready.section.append(list, readyRow, ready.result)
+  return ready
 }
-const readyRow = document.createElement('div')
-readyRow.className = 'choices'
-readyRow.append(
-  choice('readyHelp', W.help, WE.help, () => void openHelp()),
-  choice('readySettings', text.settings, en.settings, () => void chrome.runtime.openOptionsPage()),
-)
-ready.section.append(list, readyRow, ready.result)
-readyCard = ready
 
 /** Abi: the help page (30.2). */
 async function openHelp(): Promise<void> {
   await chrome.tabs.create({ url: chrome.runtime.getURL('help.html'), active: true })
 }
 
-function readyCheck(): void {
-  if (readyCard === null) return
-  const all = done.mic && done.server && done.demo
-  readyCard.section.dataset.done = String(all)
+function readyCheck(page: WelcomePage): void {
+  const all = page.done.mic && page.done.server && page.done.demo
+  page.ready.section.dataset.done = String(all)
   // Round 10 (31.7): the last card says how the voice is set: protected only when he turned it on after the test knew him.
-  const voiceLine = guardChoice === 'owner' ? ` ${guardInForce ? W.guardOnDone : text.guardWaiting}` : guardChoice === 'all' ? ` ${W.guardAllDone}` : ''
-  show(readyCard, all ? `${W.readyDone}${voiceLine}` : '', all)
+  const voiceLine = page.guardChoice === 'owner' ? ` ${page.guardInForce ? W.guardOnDone : text.guardWaiting}` : page.guardChoice === 'all' ? ` ${W.guardAllDone}` : ''
+  show(page.ready, all ? `${W.readyDone}${voiceLine}` : '', all)
+}
+
+// ---------- the strip and page commands ----------
+
+// Page commands from the service worker, for this tab only (as on the new-tab page).
+function pageCommands(page: WelcomePage): void {
+  const myTab: Promise<number | null> = chrome.tabs.getCurrent().then(
+    (tab) => (page.myId = tab?.id ?? -1),
+    () => (page.myId = -1),
+  )
+  const answer = async (message: ToPage, reply: (result: unknown) => void): Promise<void> => {
+    const utle = globalThis.__utle
+    reply(utle ? await utle.run(message.command) : { ok: false, code: 'failed', message: 'The page script is missing.' })
+  }
+  chrome.runtime.onMessage.addListener((message: ToPage, _sender, reply) => {
+    if (!message || message.type !== 'utle-page-run') return false
+    if (page.myId !== null && page.myId !== message.tabId) return false
+    void myTab.then((id) => {
+      if (id === message.tabId) void answer(message, reply)
+    })
+    return true
+  })
 }
 
 // ---------- start ----------
 
-readyCheck()
-armDemo()
-void micOnLoad()
-// Round 10 (31.7): "õpi mu hääl uuesti" opens welcome.html#voice: the phrases start at once.
-if (window.location.hash === '#voice') {
-  voice.section.scrollIntoView({ block: 'start' })
-  startVoice()
+/** Builds the seven cards in order with the page's one state object, then starts what runs at once. */
+function main(): void {
+  labels()
+  // The cards' actions reach the page through `page`, which exists by the time any of them runs.
+  const page: WelcomePage = {
+    done: { mic: false, server: false, demo: false, voice: false, check: false, guard: false },
+    mic: micCard(() => void askMic(page)),
+    server: serverCard({ test: () => void testServer(page), local: () => void chooseLocal(page), hosted: () => chooseHosted(page) }),
+    voice: voiceCard(() => startVoice(page)),
+    check: checkCard(() => startCheck(page)),
+    guard: guardCard({ on: () => void guardOn(page), all: () => void guardAll(page) }),
+    demo: demoCard(() => armDemo(page)),
+    ready: readyCard(),
+    hostedChosen: false,
+    reading: false,
+    readingSeen: false,
+    testsSeen: -1,
+    guardChoice: '',
+    voiceReady: undefined,
+    guardInForce: false,
+    lastText: '',
+    changedAt: Date.now(),
+    myId: null,
+  }
+  serverAsStored(page)
+  followStrip(page)
+  watchDemo(page)
+  readyCheck(page)
+  armDemo(page)
+  void micOnLoad(page)
+  // Round 10 (31.7): "õpi mu hääl uuesti" opens welcome.html#voice: the phrases start at once.
+  if (window.location.hash === '#voice') {
+    page.voice.card.section.scrollIntoView({ block: 'start' })
+    startVoice(page)
+  }
+  // The server as stored is tried at once, so the card says where things stand.
+  void testServer(page)
+  mountStrip()
+  pageCommands(page)
 }
-// The server as stored is tried at once, so the card says where things stand.
-void testServer()
 
-mountStrip()
-
-// Page commands from the service worker, for this tab only (as on the new-tab page).
-let myId: number | null = null
-const myTab: Promise<number | null> = chrome.tabs.getCurrent().then(
-  (tab) => (myId = tab?.id ?? -1),
-  () => (myId = -1),
-)
-const answer = async (message: ToPage, reply: (result: unknown) => void): Promise<void> => {
-  const utle = globalThis.__utle
-  reply(utle ? await utle.run(message.command) : { ok: false, code: 'failed', message: 'The page script is missing.' })
-}
-chrome.runtime.onMessage.addListener((message: ToPage, _sender, reply) => {
-  if (!message || message.type !== 'utle-page-run') return false
-  if (myId !== null && myId !== message.tabId) return false
-  void myTab.then((id) => {
-    if (id === message.tabId) void answer(message, reply)
-  })
-  return true
-})
+main()

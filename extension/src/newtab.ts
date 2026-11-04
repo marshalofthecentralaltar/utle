@@ -9,6 +9,7 @@ import { STRINGS } from '../../src/core/strings.ts'
 import { createDwell } from './dwell.ts'
 import type { ToPage } from './messages.ts'
 import { mountStrip } from './strip.ts'
+import { read } from './settings.ts'
 
 const text = STRINGS.et.strip
 
@@ -122,8 +123,8 @@ function examples(): void {
 
 render(tiles(null))
 examples()
-chrome.storage.local.get('messagingHome').then(
-  ({ messagingHome }) => {
+read('messagingHome').then(
+  (messagingHome) => {
     if (typeof messagingHome === 'string' && messagingHome !== '') render(tiles(messagingHome))
   },
   () => undefined,

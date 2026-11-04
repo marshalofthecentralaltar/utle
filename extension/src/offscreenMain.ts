@@ -290,7 +290,7 @@ export function createReadAloud(deps: ReadAloudDeps): ReadAloud {
 // oxlint-disable-next-line max-lines-per-function, complexity -- a later round removes this
 export function startOffscreen(logic: InpageLogic, options: OffscreenOptions = {}): void {
   const params = new URLSearchParams(location.search)
-  // The token (27.3) comes in the document's address: an offscreen document cannot read chrome.storage.
+  // The token (27.3) comes in the document's address: an offscreen document cannot read the extension's storage.
   const token = params.get('token') ?? ''
   const address = socketAddress(params.get('asr') ?? DEFAULT_ASR_URL, token)
   const intentUrl = serverUrl(address, '/api/intent')

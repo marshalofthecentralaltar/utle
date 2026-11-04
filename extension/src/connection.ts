@@ -7,7 +7,7 @@ export const DEFAULT_ASR_URL = 'ws://localhost:5173/api/asr'
 /** GET /api/status may take this long before the engine goes on without it. */
 export const STATUS_TIMEOUT_MS = 3000
 
-/** The two server settings in chrome.storage.local. */
+/** The two server settings in the local area (settings.ts). */
 export const CONNECTION_KEYS = ['asrUrl', 'serverToken'] as const
 
 export interface Connection {
@@ -17,7 +17,7 @@ export interface Connection {
   token: string
 }
 
-/** Reads the server settings out of a chrome.storage.local answer: an empty or malformed address is the local default. */
+/** Reads the server settings out of a settings.ts readAll answer: an empty or malformed address is the local default. */
 export function connectionFrom(stored: Record<string, unknown>): Connection {
   const address = typeof stored.asrUrl === 'string' ? stored.asrUrl.trim() : ''
   const token = typeof stored.serverToken === 'string' ? stored.serverToken.trim() : ''

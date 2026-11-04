@@ -24,6 +24,7 @@ import { PLACES_KEY, placeNoun, placeRowsFrom, placeUrl, placesFrom } from '../.
 import type { PlaceRow } from '../../src/core/places.ts'
 import { WAKE_WORD_KEY, wakeWordFrom } from '../../src/core/wake.ts'
 // ---------- end of wake word and places ----------
+import { onChange, read, readAll, remove, write, writeKey } from './settings.ts'
 
 const text = STRINGS.et.strip
 const en = STRINGS.en.strip
@@ -37,14 +38,52 @@ const setText = (id: string, value: string): void => {
   const el = document.getElementById(id)
   if (el) el.textContent = value
 }
-document.title = text.optionsTitle
-setText('title', text.optionsTitle)
-setText('help', text.optionsHelp)
-setText('helpEn', text.optionsHelpEn)
-setText('advancedTitle', text.advanced)
-setText('advancedEn', en.advanced)
-setText('utleLabel', `${text.utleUrl} · ${en.utleUrl}`)
-setText('saveLabel', text.save)
+
+/**
+ * Round 13 (EDGES): everything on this page that changes, in one object made by main() and passed
+ * to whatever reads or writes it. The page's fixed elements stay module constants.
+ */
+interface OptionsPage {
+  /** Scripted enrolment (round 7): running, the count seen since the start, and its panel's parts. */
+  script: { on: boolean; seen: boolean; panel: HTMLElement | null; step: HTMLElement | null; phrase: HTMLElement | null; help: HTMLElement | null }
+  /** The settings as shown. */
+  current: StripSettings
+  /** Round 11 (F1, 31.7): his wish for only-my-voice, the mode in force, and the gate's last readiness. */
+  ownerWanted: boolean
+  ownerInForce: boolean
+  ownerReadiness: GuardReadiness | undefined
+  /** Minu andmed (round 6). */
+  savedItems: SavedItem[]
+  entry: EntryState | null
+  /** The id of the item the keyboard form is changing, or null for a new one. */
+  editing: string | null
+  /** What the engine was last told about the flow, so it is told on change only. */
+  entryTold: boolean
+  /** Minu kohad (round 8): his own rows. */
+  placeRows: PlaceRow[]
+  /** This tab's id once known (page commands are for this tab only). */
+  myId: number | null
+}
+
+function labels(): void {
+  document.title = text.optionsTitle
+  setText('title', text.optionsTitle)
+  setText('help', text.optionsHelp)
+  setText('helpEn', text.optionsHelpEn)
+  setText('advancedTitle', text.advanced)
+  setText('advancedEn', en.advanced)
+  setText('utleLabel', `${text.utleUrl} · ${en.utleUrl}`)
+  setText('saveLabel', text.save)
+  setText('andmedTitle', A.title)
+  setText('andmedEn', A.titleEn)
+  setText('andmedHelp', A.help)
+  setText('entryTitle', A.stepTitle)
+  setText('formTitle', A.formTitle)
+  setText('savedNameLabel', A.formName)
+  setText('savedKindLabel', A.formKind)
+  setText('savedValueLabel', A.formValue)
+  setText('savedSaveLabel', A.formSave)
+}
 
 /** Click or a 1 s dwell. */
 function dwellable(el: HTMLElement, onFire: () => void): void {
@@ -74,7 +113,7 @@ interface Group {
   /** The group is shown only while this holds (the gaze target needs gaze mode). */
   when?(settings: StripSettings): boolean
   /** Buttons before the choices that do something instead of choosing (round 4: "Õpeta mu hääl"; round 7: the scripted one first). */
-  actions?: Array<{ id: string; label: string; sub: string; run(): void }>
+  actions?: Array<{ id: string; label: string; sub: string; run(page: OptionsPage): void }>
 }
 
 /** Round 4: how long the owner speaks for the server to learn his voice. */
@@ -138,7 +177,7 @@ const GROUPS: Group[] = [
     titleEn: text.myVoiceEn,
     note: `${text.voiceNote} ${text.voiceNoteEn}`,
     actions: [
-      { id: 'teachScript', label: text.teachScript, sub: text.teachScriptEn, run: () => startScript() },
+      { id: 'teachScript', label: text.teachScript, sub: text.teachScriptEn, run: (page) => startScript(page) },
       {
         id: 'teachFree',
         label: text.teachFree,
@@ -195,12 +234,8 @@ const GROUPS: Group[] = [
 
 /** Round 7: how many phrases scripted enrolment asks for: all of them. */
 export const SCRIPT_PHRASES = ENROL_PHRASES.length
-let scriptOn = false
-/** The count was seen at 0 or more since the start: a later -1 means the enrolment is over. */
-let scriptSeen = false
-const scriptEls = { panel: null as HTMLElement | null, step: null as HTMLElement | null, phrase: null as HTMLElement | null, help: null as HTMLElement | null }
 
-function scriptPanel(): HTMLElement {
+function scriptPanel(page: OptionsPage): HTMLElement {
   const panel = document.createElement('div')
   panel.id = 'script'
   panel.hidden = true
@@ -231,57 +266,49 @@ function scriptPanel(): HTMLElement {
   })
   grid.append(finish)
   panel.append(step, phrase, help, grid)
-  scriptEls.panel = panel
-  scriptEls.step = step
-  scriptEls.phrase = phrase
-  scriptEls.help = help
+  page.script.panel = panel
+  page.script.step = step
+  page.script.phrase = phrase
+  page.script.help = help
   return panel
 }
 
 /** Shows phrase `at` (0-based) and its step. */
-function showPhrase(at: number): void {
+function showPhrase(page: OptionsPage, at: number): void {
   const index = Math.min(at, SCRIPT_PHRASES - 1)
-  if (scriptEls.step) scriptEls.step.textContent = text.scriptStep(index + 1, SCRIPT_PHRASES)
-  if (scriptEls.phrase) scriptEls.phrase.textContent = ENROL_PHRASES[index] ?? ''
+  if (page.script.step) page.script.step.textContent = text.scriptStep(index + 1, SCRIPT_PHRASES)
+  if (page.script.phrase) page.script.phrase.textContent = ENROL_PHRASES[index] ?? ''
 }
 
-function startScript(): void {
-  scriptOn = true
-  scriptSeen = false
-  if (scriptEls.panel) scriptEls.panel.hidden = false
-  showPhrase(0)
+function startScript(page: OptionsPage): void {
+  page.script.on = true
+  // The count was seen at 0 or more since the start: a later -1 means the enrolment is over.
+  page.script.seen = false
+  if (page.script.panel) page.script.panel.hidden = false
+  showPhrase(page, 0)
   say(text.scriptStart)
   const message: ToBackground = { type: 'utle-enrol-script', phrases: SCRIPT_PHRASES }
   chrome.runtime.sendMessage(message).catch(() => undefined)
 }
 
-function followScript(state: StripState | undefined): void {
-  if (!scriptOn || !state) return
+function followScript(page: OptionsPage, state: StripState | undefined): void {
+  if (!page.script.on || !state) return
   const count = state.enrolPhrases
   if (count >= 0) {
-    scriptSeen = true
-    showPhrase(count)
+    page.script.seen = true
+    showPhrase(page, count)
     // Round 10 (31.7): a phrase that was not counted says why, under the same phrase.
-    if (scriptEls.help) scriptEls.help.textContent = state.enrolProblem !== '' ? phraseLine(state.enrolProblem, text) : text.scriptStart
+    if (page.script.help) page.script.help.textContent = state.enrolProblem !== '' ? phraseLine(state.enrolProblem, text) : text.scriptStart
     return
   }
-  if (!scriptSeen) return
-  scriptOn = false
-  if (scriptEls.panel) scriptEls.panel.hidden = true
+  if (!page.script.seen) return
+  page.script.on = false
+  if (page.script.panel) page.script.panel.hidden = true
   if (state.line !== '') say(state.line)
 }
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'session' || !changes[STATE_KEY]) return
-  followScript(changes[STATE_KEY].newValue as StripState | undefined)
-})
-
-let current: StripSettings = settingsFrom({})
 // Round 11 (F1, 31.7): "Kuula ainult mind" shows his wish (onlyOwnerWanted); the mode in force
 // (onlyOwner) waits for a voice, and the line under the choices says so.
-let ownerWanted = false
-let ownerInForce = false
-let ownerReadiness: GuardReadiness | undefined
 const ownerWaiting = document.createElement('p')
 ownerWaiting.id = 'ownerWaiting'
 ownerWaiting.className = 'note'
@@ -289,11 +316,12 @@ ownerWaiting.setAttribute('role', 'status')
 ownerWaiting.textContent = STRINGS.et.strip.guardWaiting
 ownerWaiting.hidden = true
 /** The settings as shown: onlyOwner is the wish, not the mode in force. */
-const shown = (settings: StripSettings): StripSettings => ({ ...settings, onlyOwner: ownerWanted })
+const shown = (page: OptionsPage, settings: StripSettings): StripSettings => ({ ...settings, onlyOwner: page.ownerWanted })
 const buttons = new Map<SettingKey, { value: Choice['value']; button: HTMLButtonElement }[]>()
 const sections = new Map<SettingKey, HTMLElement>()
 
-function reflect(): void {
+function reflect(page: OptionsPage): void {
+  const current = page.current
   for (const [key, list] of buttons) for (const { value, button } of list) button.setAttribute('aria-pressed', String(current[key] === value))
   for (const group of GROUPS) {
     const section = sections.get(group.key)
@@ -302,147 +330,155 @@ function reflect(): void {
   // Round 8 (29.4.1): the wake word's field is shown in wake mode only.
   const wakePanel = document.getElementById('wakePanel')
   if (wakePanel) wakePanel.hidden = current.listenMode !== 'wake'
-  ownerWaiting.hidden = !(ownerWanted && !ownerInForce)
+  ownerWaiting.hidden = !(page.ownerWanted && !page.ownerInForce)
 }
 
-function choose(key: SettingKey, value: Choice['value']): void {
+function choose(page: OptionsPage, key: SettingKey, value: Choice['value']): void {
   // Round 11 (F1): only-my-voice is stored as the wish and the mode in force (src/core/guard.ts).
-  const patch: Record<string, unknown> = key === 'onlyOwner' ? { ...guardStore(value === true, ownerReadiness) } : { [key]: value }
-  if (key === 'onlyOwner') {
-    ownerWanted = value === true
-    ownerInForce = patch.onlyOwner === true
+  const guard = key === 'onlyOwner' ? guardStore(value === true, page.ownerReadiness) : null
+  if (guard !== null) {
+    page.ownerWanted = value === true
+    page.ownerInForce = guard.onlyOwner
   }
-  current = shown(settingsFrom({ ...current, [key]: value }))
-  reflect()
-  chrome.storage.local.set(patch).then(
+  page.current = shown(page, settingsFrom({ ...page.current, [key]: value }))
+  reflect(page)
+  ;(guard !== null ? write({ ...guard }) : writeKey(key, value)).then(
     () => say(text.saved),
     () => say(text.saved),
   )
 }
 
 const groups = document.getElementById('groups')
-for (const group of GROUPS) {
-  const section = document.createElement('section')
-  section.id = group.key
-  const h2 = document.createElement('h2')
-  h2.textContent = group.title
-  const sub = document.createElement('p')
-  sub.className = 'en'
-  sub.textContent = group.titleEn
-  const grid = document.createElement('div')
-  grid.className = 'choices'
-  const list: { value: Choice['value']; button: HTMLButtonElement }[] = []
-  for (const action of group.actions ?? []) {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.id = action.id
-    b.className = 'choice action'
-    const fill = document.createElement('span')
-    fill.className = 'fill'
-    const name = document.createElement('span')
-    name.textContent = action.label
-    const small = document.createElement('span')
-    small.className = 'sub'
-    small.textContent = action.sub
-    b.append(fill, name, small)
-    dwellable(b, action.run)
-    grid.append(b)
-  }
-  for (const choice of group.choices) {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.className = 'choice'
-    b.setAttribute('aria-pressed', 'false')
-    const fill = document.createElement('span')
-    fill.className = 'fill'
-    const name = document.createElement('span')
-    name.textContent = choice.label
-    const small = document.createElement('span')
-    small.className = 'sub'
-    small.textContent = choice.sub
-    b.append(fill, name, small)
-    dwellable(b, () => choose(group.key, choice.value))
-    grid.append(b)
-    list.push({ value: choice.value, button: b })
-  }
-  buttons.set(group.key, list)
-  section.append(h2, sub, grid)
-  if (group.key === 'onlyOwner') section.append(ownerWaiting, scriptPanel())
-  if (group.key === 'listenMode') section.append(wakeWordPanel())
-  if (group.note !== undefined) {
-    const note = document.createElement('p')
-    note.className = 'note'
-    note.textContent = group.note
-    section.append(note)
-  }
-  sections.set(group.key, section)
-  groups?.append(section)
-}
-reflect()
 
-chrome.storage.local.get([...SETTING_KEYS, 'onlyOwnerWanted']).then(
-  (stored) => {
-    ownerWanted = onlyOwnerWantedFrom(stored)
-    ownerInForce = stored.onlyOwner === true
-    current = shown(settingsFrom(stored))
-    reflect()
-  },
-  () => reflect(),
-)
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !(SETTING_KEYS.some((key) => changes[key]) || changes.onlyOwnerWanted)) return
-  const next: Record<string, unknown> = { ...current }
-  for (const key of SETTING_KEYS) if (changes[key]) next[key] = changes[key].newValue
-  if (changes.onlyOwner) ownerInForce = changes.onlyOwner.newValue === true
-  if (changes.onlyOwnerWanted) ownerWanted = changes.onlyOwnerWanted.newValue === true
-  current = shown(settingsFrom(next))
-  reflect()
-})
-// Round 11 (F1): the readiness the offscreen document last reported, for the choice above.
-const followOwnerReadiness = (state: StripState | undefined): void => {
-  ownerReadiness = readinessFrom(state?.voiceReady)
+function choiceGroups(page: OptionsPage): void {
+  for (const group of GROUPS) {
+    const section = document.createElement('section')
+    section.id = group.key
+    const h2 = document.createElement('h2')
+    h2.textContent = group.title
+    const sub = document.createElement('p')
+    sub.className = 'en'
+    sub.textContent = group.titleEn
+    const grid = document.createElement('div')
+    grid.className = 'choices'
+    const list: { value: Choice['value']; button: HTMLButtonElement }[] = []
+    for (const action of group.actions ?? []) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.id = action.id
+      b.className = 'choice action'
+      const fill = document.createElement('span')
+      fill.className = 'fill'
+      const name = document.createElement('span')
+      name.textContent = action.label
+      const small = document.createElement('span')
+      small.className = 'sub'
+      small.textContent = action.sub
+      b.append(fill, name, small)
+      dwellable(b, () => action.run(page))
+      grid.append(b)
+    }
+    for (const choice of group.choices) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'choice'
+      b.setAttribute('aria-pressed', 'false')
+      const fill = document.createElement('span')
+      fill.className = 'fill'
+      const name = document.createElement('span')
+      name.textContent = choice.label
+      const small = document.createElement('span')
+      small.className = 'sub'
+      small.textContent = choice.sub
+      b.append(fill, name, small)
+      dwellable(b, () => choose(page, group.key, choice.value))
+      grid.append(b)
+      list.push({ value: choice.value, button: b })
+    }
+    buttons.set(group.key, list)
+    section.append(h2, sub, grid)
+    if (group.key === 'onlyOwner') section.append(ownerWaiting, scriptPanel(page))
+    if (group.key === 'listenMode') section.append(wakeWordPanel())
+    if (group.note !== undefined) {
+      const note = document.createElement('p')
+      note.className = 'note'
+      note.textContent = group.note
+      section.append(note)
+    }
+    sections.set(group.key, section)
+    groups?.append(section)
+  }
+  reflect(page)
 }
-void chrome.storage.session.get(STATE_KEY).then((stored) => followOwnerReadiness(stored[STATE_KEY] as StripState | undefined), () => undefined)
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session' && changes[STATE_KEY]) followOwnerReadiness(changes[STATE_KEY].newValue as StripState | undefined)
-})
+
+function followSettings(page: OptionsPage): void {
+  readAll([...SETTING_KEYS, 'onlyOwnerWanted']).then(
+    (stored) => {
+      page.ownerWanted = onlyOwnerWantedFrom(stored)
+      page.ownerInForce = stored.onlyOwner === true
+      page.current = shown(page, settingsFrom(stored))
+      reflect(page)
+    },
+    () => reflect(page),
+  )
+  onChange([...SETTING_KEYS, 'onlyOwnerWanted'], (changes) => {
+    const next: Record<string, unknown> = { ...page.current }
+    for (const key of SETTING_KEYS) if (changes[key]) next[key] = changes[key].newValue
+    if (changes.onlyOwner) page.ownerInForce = changes.onlyOwner.newValue === true
+    if (changes.onlyOwnerWanted) page.ownerWanted = changes.onlyOwnerWanted.newValue === true
+    page.current = shown(page, settingsFrom(next))
+    reflect(page)
+  })
+}
+
+/** The strip's state: scripted enrolment's count, and (round 11, F1) the gate's readiness for the choice above. */
+function followStrip(page: OptionsPage): void {
+  onChange([STATE_KEY], (changes) => followScript(page, changes[STATE_KEY]?.newValue))
+  void read(STATE_KEY).then((state) => followOwnerReadiness(page, state), () => undefined)
+  onChange([STATE_KEY], (changes) => followOwnerReadiness(page, changes[STATE_KEY]?.newValue))
+}
+
+function followOwnerReadiness(page: OptionsPage, state: StripState | undefined): void {
+  page.ownerReadiness = readinessFrom(state?.voiceReady)
+}
 
 // ---------- the page address (section 20); the speech address moved to the Server section (27.3) ----------
 
 const URL_KEYS = ['utleUrl'] as const
 
-for (const key of URL_KEYS) {
-  const input = document.getElementById(key)
-  if (!(input instanceof HTMLInputElement)) continue
-  void chrome.storage.local.get(key).then((stored) => {
-    const value = stored[key]
-    input.value = typeof value === 'string' ? value : ''
-  })
-}
+function pageAddress(): void {
+  for (const key of URL_KEYS) {
+    const input = document.getElementById(key)
+    if (!(input instanceof HTMLInputElement)) continue
+    void read(key).then((value) => {
+      input.value = typeof value === 'string' ? value : ''
+    })
+  }
 
-const save = document.getElementById('save')
-if (save) {
-  dwellable(save, () => {
-    void (async () => {
-      for (const key of URL_KEYS) {
-        const input = document.getElementById(key)
-        if (!(input instanceof HTMLInputElement)) continue
-        const value = input.value.trim()
-        if (value === '') {
-          await chrome.storage.local.remove(key)
-          continue
+  const save = document.getElementById('save')
+  if (save) {
+    dwellable(save, () => {
+      void (async () => {
+        for (const key of URL_KEYS) {
+          const input = document.getElementById(key)
+          if (!(input instanceof HTMLInputElement)) continue
+          const value = input.value.trim()
+          if (value === '') {
+            await remove(key)
+            continue
+          }
+          try {
+            new URL(value)
+          } catch {
+            say(text.notAnAddress(value))
+            return
+          }
+          await write({ [key]: value })
         }
-        try {
-          new URL(value)
-        } catch {
-          say(text.notAnAddress(value))
-          return
-        }
-        await chrome.storage.local.set({ [key]: value })
-      }
-      say(text.savedReload)
-    })()
-  })
+        say(text.savedReload)
+      })()
+    })
+  }
 }
 
 // ---------- Minu andmed (round 6, docs/ARCHITECTURE.md 26.5, 26.6) ----------
@@ -452,24 +488,8 @@ if (save) {
 const A = STRINGS.et.andmed
 // Round 11 (F5, 26.8): "Lisa kontakt": a person's name and e-mail address.
 const KINDS: readonly SavedKind[] = ['email', 'tel', 'code', 'text', 'contact']
-let savedItems: SavedItem[] = []
-let entry: EntryState | null = null
-/** The id of the item the keyboard form is changing, or null for a new one. */
-let editing: string | null = null
-/** What the engine was last told about the flow, so it is told on change only. */
-let entryTold = false
 
 const el = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
-
-setText('andmedTitle', A.title)
-setText('andmedEn', A.titleEn)
-setText('andmedHelp', A.help)
-setText('entryTitle', A.stepTitle)
-setText('formTitle', A.formTitle)
-setText('savedNameLabel', A.formName)
-setText('savedKindLabel', A.formKind)
-setText('savedValueLabel', A.formValue)
-setText('savedSaveLabel', A.formSave)
 
 /** Tells the strip one line, as the engine would. */
 function strip(line: string): void {
@@ -480,18 +500,18 @@ function strip(line: string): void {
 }
 
 /** Tells the engine whether utterances are for the flow: on while it runs and this page is visible. */
-function tellEntry(): void {
-  const on = entry !== null && document.visibilityState === 'visible'
-  if (on === entryTold) return
-  entryTold = on
+function tellEntry(page: OptionsPage): void {
+  const on = page.entry !== null && document.visibilityState === 'visible'
+  if (on === page.entryTold) return
+  page.entryTold = on
   const message: ToBackground = { type: 'utle-entry', on }
   chrome.runtime.sendMessage(message).catch(() => undefined)
 }
 
-async function store(next: SavedItem[]): Promise<void> {
-  savedItems = next
-  renderSaved()
-  await chrome.storage.local.set({ [SAVED_KEY]: next }).catch(() => undefined)
+async function store(page: OptionsPage, next: SavedItem[]): Promise<void> {
+  page.savedItems = next
+  renderSaved(page)
+  await write({ [SAVED_KEY]: next }).catch(() => undefined)
 }
 
 function smallButton(label: string, onFire: () => void): HTMLButtonElement {
@@ -507,7 +527,8 @@ function smallButton(label: string, onFire: () => void): HTMLButtonElement {
   return b
 }
 
-function renderSaved(): void {
+function renderSaved(page: OptionsPage): void {
+  const savedItems = page.savedItems
   const list = el<HTMLDivElement>('savedList')
   if (!list) return
   list.replaceChildren()
@@ -534,7 +555,7 @@ function renderSaved(): void {
     row.className = 'saved-actions'
     row.append(
       smallButton(A.edit, () => {
-        editing = item.id
+        page.editing = item.id
         const n = el<HTMLInputElement>('savedName')
         const k = el<HTMLSelectElement>('savedKind')
         const v = el<HTMLInputElement>('savedValue')
@@ -544,16 +565,17 @@ function renderSaved(): void {
         n?.focus()
       }),
       smallButton(A.forget, () => {
-        void store(savedItems.filter((other) => other.id !== item.id)).then(() => strip(A.forgotten(item.name)))
+        void store(page, savedItems.filter((other) => other.id !== item.id)).then(() => strip(A.forgotten(item.name)))
       }),
     )
     card.append(name, value, sayLine, row)
     list.append(card)
   }
-  renderEntry()
+  renderEntry(page)
 }
 
-function renderEntry(): void {
+function renderEntry(page: OptionsPage): void {
+  const entry = page.entry
   const panel = el<HTMLDivElement>('entry')
   if (!panel) return
   panel.hidden = entry === null
@@ -581,71 +603,74 @@ function renderEntry(): void {
 }
 
 /** One result of the flow: shown, stored when it saves, and the engine told whether it still runs. */
-function applyEntry(result: EntryResult): void {
-  entry = result.state
+function applyEntry(page: OptionsPage, result: EntryResult): void {
+  page.entry = result.state
   setText('entryLine', result.line)
   if (result.save) {
     const item: SavedItem = { id: crypto.randomUUID(), ...result.save }
-    void store([...savedItems, item])
-  } else renderSaved()
+    void store(page, [...page.savedItems, item])
+  } else renderSaved(page)
   strip(result.line)
-  tellEntry()
+  tellEntry(page)
 }
 
-function startFlow(kind: SavedKind | null): void {
+function startFlow(page: OptionsPage, kind: SavedKind | null): void {
   el<HTMLElement>('andmed')?.scrollIntoView({ block: 'start' })
-  applyEntry(startEntry(kind, savedItems, 'et'))
+  applyEntry(page, startEntry(kind, page.savedItems, 'et'))
 }
 
-const addRow = el<HTMLDivElement>('savedAdd')
-for (const kind of KINDS) addRow?.append(smallButton(A.add(kind), () => startFlow(kind)))
-const entryButtons = el<HTMLDivElement>('entryButtons')
-entryButtons?.append(
-  smallButton(A.done, () => {
-    if (entry) applyEntry(entryStep(entry, 'valmis', savedItems, 'et'))
-  }),
-  smallButton(A.cancel, () => {
-    if (entry) applyEntry(entryStep(entry, 'katkesta', savedItems, 'et'))
-  }),
-)
+/** The add buttons, the flow's Valmis and Katkesta, and the keyboard form. */
+function andmedForm(page: OptionsPage): void {
+  const addRow = el<HTMLDivElement>('savedAdd')
+  for (const kind of KINDS) addRow?.append(smallButton(A.add(kind), () => startFlow(page, kind)))
+  const entryButtons = el<HTMLDivElement>('entryButtons')
+  entryButtons?.append(
+    smallButton(A.done, () => {
+      if (page.entry) applyEntry(page, entryStep(page.entry, 'valmis', page.savedItems, 'et'))
+    }),
+    smallButton(A.cancel, () => {
+      if (page.entry) applyEntry(page, entryStep(page.entry, 'katkesta', page.savedItems, 'et'))
+    }),
+  )
 
-const kindSelect = el<HTMLSelectElement>('savedKind')
-for (const kind of SAVED_KINDS) {
-  const option = document.createElement('option')
-  option.value = kind
-  option.textContent = A.kindName(kind)
-  kindSelect?.append(option)
-}
+  const kindSelect = el<HTMLSelectElement>('savedKind')
+  for (const kind of SAVED_KINDS) {
+    const option = document.createElement('option')
+    option.value = kind
+    option.textContent = A.kindName(kind)
+    kindSelect?.append(option)
+  }
 
-const saveButton = el<HTMLButtonElement>('savedSave')
-if (saveButton) {
-  dwellable(saveButton, () => {
-    const name = el<HTMLInputElement>('savedName')?.value.trim() ?? ''
-    const value = el<HTMLInputElement>('savedValue')?.value.trim() ?? ''
-    const kind = SAVED_KINDS.find((k) => k === kindSelect?.value) ?? 'text'
-    if (name === '' || value === '') {
-      strip(A.formMissing)
-      return
-    }
-    // Round 11 (26.8): a contact's value is its e-mail address.
-    if (kind === 'contact' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(value)) {
-      strip(A.needAt)
-      return
-    }
-    const id = editing ?? crypto.randomUUID()
-    const item: SavedItem = { id, name, value, kind }
-    const next = editing === null ? [...savedItems, item] : savedItems.map((other) => (other.id === id ? { ...other, name, value, kind } : other))
-    editing = null
-    for (const field of ['savedName', 'savedValue']) {
-      const input = el<HTMLInputElement>(field)
-      if (input) input.value = ''
-    }
-    void store(next).then(() => strip(A.formSaved(name)))
-  })
+  const saveButton = el<HTMLButtonElement>('savedSave')
+  if (saveButton) {
+    dwellable(saveButton, () => {
+      const name = el<HTMLInputElement>('savedName')?.value.trim() ?? ''
+      const value = el<HTMLInputElement>('savedValue')?.value.trim() ?? ''
+      const kind = SAVED_KINDS.find((k) => k === kindSelect?.value) ?? 'text'
+      if (name === '' || value === '') {
+        strip(A.formMissing)
+        return
+      }
+      // Round 11 (26.8): a contact's value is its e-mail address.
+      if (kind === 'contact' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/u.test(value)) {
+        strip(A.needAt)
+        return
+      }
+      const id = page.editing ?? crypto.randomUUID()
+      const item: SavedItem = { id, name, value, kind }
+      const next = page.editing === null ? [...page.savedItems, item] : page.savedItems.map((other) => (other.id === id ? { ...other, name, value, kind } : other))
+      page.editing = null
+      for (const field of ['savedName', 'savedValue']) {
+        const input = el<HTMLInputElement>(field)
+        if (input) input.value = ''
+      }
+      void store(page, next).then(() => strip(A.formSaved(name)))
+    })
+  }
 }
 
 /** #andmed opens the section; #andmed:email starts the voice flow for that kind (the openSettings command). */
-function fromHash(): void {
+function fromHash(page: OptionsPage): void {
   const m = /^#andmed(?::(\w+))?$/u.exec(window.location.hash)
   if (!m) return
   const kind = SAVED_KINDS.find((k) => k === m[1])
@@ -653,42 +678,45 @@ function fromHash(): void {
   if (kind !== undefined) {
     // The address goes back to #andmed, so the next "lisa uus e-post" changes it again.
     history.replaceState(null, '', '#andmed')
-    startFlow(kind)
+    startFlow(page, kind)
   }
 }
 
-void chrome.storage.local.get(SAVED_KEY).then(
-  (stored) => {
-    savedItems = savedFrom(stored[SAVED_KEY])
-    renderSaved()
-    fromHash()
-  },
-  () => {
-    renderSaved()
-    fromHash()
-  },
-)
-chrome.storage.onChanged.addListener((changes, area) => {
-  const change = changes[SAVED_KEY]
-  if (area !== 'local' || change === undefined) return
-  savedItems = savedFrom(change.newValue)
-  renderSaved()
-})
-window.addEventListener('hashchange', fromHash)
-document.addEventListener('visibilitychange', tellEntry)
-window.addEventListener('pagehide', () => {
-  entryTold = false
-  const message: ToBackground = { type: 'utle-entry', on: false }
-  chrome.runtime.sendMessage(message).catch(() => undefined)
-})
+/** His saved values as stored, the address that starts a flow, and whether this page is in view. */
+function followSaved(page: OptionsPage): void {
+  void read(SAVED_KEY).then(
+    (items) => {
+      page.savedItems = savedFrom(items)
+      renderSaved(page)
+      fromHash(page)
+    },
+    () => {
+      renderSaved(page)
+      fromHash(page)
+    },
+  )
+  onChange([SAVED_KEY], (changes) => {
+    const change = changes[SAVED_KEY]
+    if (change === undefined) return
+    page.savedItems = savedFrom(change.newValue)
+    renderSaved(page)
+  })
+  window.addEventListener('hashchange', () => fromHash(page))
+  document.addEventListener('visibilitychange', () => tellEntry(page))
+  window.addEventListener('pagehide', () => {
+    page.entryTold = false
+    const message: ToBackground = { type: 'utle-entry', on: false }
+    chrome.runtime.sendMessage(message).catch(() => undefined)
+  })
+}
 
 /** One utterance of the flow, from the engine through the service worker. */
-function savedEntryAnswer(utterance: string): { ok: true } | { ok: false; code: 'not_found'; message: string } {
-  if (entry === null) {
-    tellEntry()
+function savedEntryAnswer(page: OptionsPage, utterance: string): { ok: true } | { ok: false; code: 'not_found'; message: string } {
+  if (page.entry === null) {
+    tellEntry(page)
     return { ok: false, code: 'not_found', message: 'No entry flow is running.' }
   }
-  applyEntry(entryStep(entry, utterance, savedItems, 'et'))
+  applyEntry(page, entryStep(page.entry, utterance, page.savedItems, 'et'))
   return { ok: true }
 }
 // ---------- the server (round 6, HOST lane, ARCHITECTURE 27.3) ----------
@@ -758,11 +786,11 @@ function serverSection(): void {
       show(text.notAnAddress(value))
       return false
     }
-    if (value === '') await chrome.storage.local.remove('asrUrl')
-    else await chrome.storage.local.set({ asrUrl: value })
+    if (value === '') await remove('asrUrl')
+    else await write({ asrUrl: value })
     const secret = token.value.trim()
-    if (secret === '') await chrome.storage.local.remove('serverToken')
-    else await chrome.storage.local.set({ serverToken: secret })
+    if (secret === '') await remove('serverToken')
+    else await write({ serverToken: secret })
     return true
   }
 
@@ -773,7 +801,7 @@ function serverSection(): void {
     void (async () => {
       if (!(await store())) return
       show(text.serverChecking)
-      const connection = connectionFrom(await chrome.storage.local.get([...CONNECTION_KEYS]))
+      const connection = connectionFrom(await readAll(CONNECTION_KEYS))
       const check = await serverCheck(serverUrl(connection.asrUrl, '/api/status'), connection.token)
       // Round 9 (30.1): the result is the strip's connection dot too.
       const dot: ToBackground = { type: 'utle-state', patch: { connection: connectionOf(check.state) } }
@@ -787,12 +815,11 @@ function serverSection(): void {
     })()
   })
 
-  void chrome.storage.local.get([...CONNECTION_KEYS]).then((stored) => {
+  void readAll(CONNECTION_KEYS).then((stored) => {
     address.value = typeof stored.asrUrl === 'string' ? stored.asrUrl : ''
     token.value = typeof stored.serverToken === 'string' ? stored.serverToken : ''
   })
 }
-serverSection()
 
 // ---------- wake word and places (29.4) ----------
 // Round 8: the wake word's field under the listening mode, and Minu kohad after Minu andmed. Both
@@ -818,7 +845,7 @@ function wakeWordPanel(): HTMLElement {
   const save = smallButton(W.wordSave, () => {
     const word = wakeWordFrom(input.value)
     input.value = word
-    chrome.storage.local.set({ [WAKE_WORD_KEY]: word }).then(
+    write({ [WAKE_WORD_KEY]: word }).then(
       () => say(W.wordSaved(word)),
       () => say(W.wordSaved(word)),
     )
@@ -826,31 +853,30 @@ function wakeWordPanel(): HTMLElement {
   save.id = 'wakeWordSave'
   row.append(save)
   panel.append(label, input, help, row)
-  void chrome.storage.local.get(WAKE_WORD_KEY).then((stored) => {
-    input.value = wakeWordFrom(stored[WAKE_WORD_KEY])
+  void read(WAKE_WORD_KEY).then((word) => {
+    input.value = wakeWordFrom(word)
   })
   return panel
 }
 
 const P = STRINGS.et.wake
-let placeRows: PlaceRow[] = []
 
-async function storePlaces(next: PlaceRow[]): Promise<void> {
-  placeRows = next
-  renderPlaces()
-  await chrome.storage.local.set({ [PLACES_KEY]: next }).catch(() => undefined)
+async function storePlaces(page: OptionsPage, next: PlaceRow[]): Promise<void> {
+  page.placeRows = next
+  renderPlaces(page)
+  await write({ [PLACES_KEY]: next }).catch(() => undefined)
 }
 
 /** His row for the noun replaces any row he had for it; an empty url removes a default. */
-function withRow(row: PlaceRow): PlaceRow[] {
-  return [...placeRows.filter((r) => r.noun !== row.noun), row]
+function withRow(page: OptionsPage, row: PlaceRow): PlaceRow[] {
+  return [...page.placeRows.filter((r) => r.noun !== row.noun), row]
 }
 
-function renderPlaces(): void {
+function renderPlaces(page: OptionsPage): void {
   const list = el<HTMLDivElement>('placeList')
   if (!list) return
   list.replaceChildren()
-  for (const place of placesFrom(placeRows)) {
+  for (const place of placesFrom(page.placeRows)) {
     const card = document.createElement('div')
     card.className = 'saved-item place-item'
     card.dataset.noun = place.noun
@@ -867,7 +893,7 @@ function renderPlaces(): void {
     row.className = 'place-actions'
     row.append(
       smallButton(P.placeRemove, () => {
-        void storePlaces(withRow({ noun: place.noun, url: '' })).then(() => strip(P.placeRemoved(place.noun)))
+        void storePlaces(page, withRow(page, { noun: place.noun, url: '' })).then(() => strip(P.placeRemoved(place.noun)))
       }),
     )
     card.append(name, url, sayLine, row)
@@ -875,7 +901,7 @@ function renderPlaces(): void {
   }
 }
 
-function placesSection(): void {
+function placesSection(page: OptionsPage): void {
   const section = el<HTMLElement>('kohad')
   if (!section) return
   const h2 = document.createElement('h2')
@@ -916,54 +942,81 @@ function placesSection(): void {
     }
     noun.value = ''
     address.value = ''
-    void storePlaces(withRow({ noun: n, url: u })).then(() => strip(P.placeAdded(n)))
+    void storePlaces(page, withRow(page, { noun: n, url: u })).then(() => strip(P.placeAdded(n)))
   })
   add.id = 'placeAdd'
   row.append(add)
   form.append(row)
   section.append(h2, en, help, list, form)
-  renderPlaces()
-  void chrome.storage.local.get(PLACES_KEY).then((stored) => {
-    placeRows = placeRowsFrom(stored[PLACES_KEY])
-    renderPlaces()
+  renderPlaces(page)
+  void read(PLACES_KEY).then((rows) => {
+    page.placeRows = placeRowsFrom(rows)
+    renderPlaces(page)
   })
-  chrome.storage.onChanged.addListener((changes, area) => {
+  onChange([PLACES_KEY], (changes) => {
     const change = changes[PLACES_KEY]
-    if (area !== 'local' || change === undefined) return
-    placeRows = placeRowsFrom(change.newValue)
-    renderPlaces()
+    if (change === undefined) return
+    page.placeRows = placeRowsFrom(change.newValue)
+    renderPlaces(page)
   })
 }
-placesSection()
 // ---------- end of wake word and places ----------
-
-// Round 9 (30.1): the welcome page's "Õpeta mu hääl lausetega" opens options.html#onlyOwner.
-if (window.location.hash === '#onlyOwner') document.getElementById('onlyOwner')?.scrollIntoView({ block: 'start' })
 
 // ---------- the strip and page commands ----------
 
-mountStrip()
-
 // Page commands from the service worker, for this tab only (as on the new-tab page).
-let myId: number | null = null
-const myTab: Promise<number | null> = chrome.tabs.getCurrent().then(
-  (tab) => (myId = tab?.id ?? -1),
-  () => (myId = -1),
-)
-const answer = async (message: ToPage, reply: (result: unknown) => void): Promise<void> => {
-  // Round 6: the entry flow lives on this page; page.js does not know the command.
-  if (message.command.kind === 'savedEntry') {
-    reply(savedEntryAnswer(message.command.utterance))
-    return
+function pageCommands(page: OptionsPage): void {
+  const myTab: Promise<number | null> = chrome.tabs.getCurrent().then(
+    (tab) => (page.myId = tab?.id ?? -1),
+    () => (page.myId = -1),
+  )
+  const answer = async (message: ToPage, reply: (result: unknown) => void): Promise<void> => {
+    // Round 6: the entry flow lives on this page; page.js does not know the command.
+    if (message.command.kind === 'savedEntry') {
+      reply(savedEntryAnswer(page, message.command.utterance))
+      return
+    }
+    const utle = globalThis.__utle
+    reply(utle ? await utle.run(message.command) : { ok: false, code: 'failed', message: 'The page script is missing.' })
   }
-  const utle = globalThis.__utle
-  reply(utle ? await utle.run(message.command) : { ok: false, code: 'failed', message: 'The page script is missing.' })
-}
-chrome.runtime.onMessage.addListener((message: ToPage, _sender, reply) => {
-  if (!message || message.type !== 'utle-page-run') return false
-  if (myId !== null && myId !== message.tabId) return false
-  void myTab.then((id) => {
-    if (id === message.tabId) void answer(message, reply)
+  chrome.runtime.onMessage.addListener((message: ToPage, _sender, reply) => {
+    if (!message || message.type !== 'utle-page-run') return false
+    if (page.myId !== null && page.myId !== message.tabId) return false
+    void myTab.then((id) => {
+      if (id === message.tabId) void answer(message, reply)
+    })
+    return true
   })
-  return true
-})
+}
+
+/** Builds the page in the order it always had, with its one state object. */
+function main(): void {
+  const page: OptionsPage = {
+    script: { on: false, seen: false, panel: null, step: null, phrase: null, help: null },
+    current: settingsFrom({}),
+    ownerWanted: false,
+    ownerInForce: false,
+    ownerReadiness: undefined,
+    savedItems: [],
+    entry: null,
+    editing: null,
+    entryTold: false,
+    placeRows: [],
+    myId: null,
+  }
+  labels()
+  followStrip(page)
+  choiceGroups(page)
+  followSettings(page)
+  pageAddress()
+  andmedForm(page)
+  followSaved(page)
+  serverSection()
+  placesSection(page)
+  // Round 9 (30.1): the welcome page's "Õpeta mu hääl lausetega" opens options.html#onlyOwner.
+  if (window.location.hash === '#onlyOwner') document.getElementById('onlyOwner')?.scrollIntoView({ block: 'start' })
+  mountStrip()
+  pageCommands(page)
+}
+
+main()

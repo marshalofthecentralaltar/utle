@@ -6,7 +6,7 @@ import type { SavedItem } from '../../src/core/saved.ts'
 import type { PlaceRow } from '../../src/core/places.ts'
 import type { PageCommand } from './page.ts'
 
-/** Everything the strip shows. Kept by the service worker in chrome.storage.session under STATE_KEY. */
+/** Everything the strip shows. Kept by the service worker in the session area under STATE_KEY (settings.ts). */
 export interface StripState {
   listening: boolean
   /** The session is asleep ("puhka"): the microphone is on but nothing is typed. */
@@ -67,6 +67,18 @@ export type ConnectionState = 'connected' | 'connecting' | 'down'
 
 export const STATE_KEY = 'stripState'
 export const OFFSCREEN_CREATED_KEY = 'offscreenCreated'
+
+/** Round 13 (report.ts): one failure that was caught, for the help page's "Mis juhtus". */
+export interface Reported {
+  /** Date.now() when it was caught. */
+  at: number
+  /** Which function caught it, and why it matters. */
+  where: string
+  /** The error's message. */
+  message: string
+}
+/** Round 13: session key (settings.ts) of the last REPORT_RING failures, newest last. */
+export const REPORTS_KEY = 'utleReports'
 
 export const INITIAL_STATE: StripState = { listening: false, resting: false, heard: '', line: '', problem: '', hidden: false, thinking: false, modelProblem: '', lag: 0, busySeconds: 0, chain: '', foreign: '', enrolPhrases: -1, wakeOpen: false, enrolProblem: '', enrolOutcome: '', voiceReady: '', voiceTest: '', voiceTests: 0, ignored: '', connects: 0, micOpens: 0, micOpenedAt: 0, reading: false, micMuted: false, connection: 'connecting' }
 
@@ -195,5 +207,5 @@ export type SavedAnswer = { items: SavedItem[]; entry: boolean }
 /** Round 8 (29.4.2): the answer to utle-places: his own rows, not yet merged over the defaults. */
 export type PlacesAnswer = { rows: PlaceRow[] }
 
-/** Round 6: chrome.storage.session key: the options page's entry flow runs (kept for a new offscreen document). */
+/** Round 6: session key (settings.ts): the options page's entry flow runs (kept for a new offscreen document). */
 export const ENTRY_KEY = 'savedEntryOn'

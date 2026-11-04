@@ -135,7 +135,7 @@ export const SITES: Record<SiteName, Site> = {
   },
 }
 
-/** Settings that change which site a page is (stored in chrome.storage.local). */
+/** Settings that change which site a page is (stored in the local area, settings.ts). */
 export interface SiteSettings {
   /** Address prefix to site name. The tests map fixture pages to whatsapp. */
   siteOverrides: Record<string, SiteName>

@@ -1,9 +1,10 @@
 // Round 9 (ARCHITECTURE 30.5.4): the service worker's side of the spend records. The offscreen
-// engine cannot reach chrome.storage, so it sends each task's record here; this keeps the last
-// SPEND_RING under SPEND_KEY in chrome.storage.local. Counts and names only, never words.
+// engine cannot reach the extension's storage, so it sends each task's record here; this keeps the
+// last SPEND_RING under SPEND_KEY in the local area (settings.ts). Counts and names only, never words.
 
 import { SPEND_KEY, spendRingWith } from '../../src/core/spend.ts'
 import type { SpendRecord } from '../../src/core/spend.ts'
+import { read, write } from './settings.ts'
 
 export type SpendMessage = { type: 'utle-spend'; record: SpendRecord }
 
@@ -13,8 +14,8 @@ let queue: Promise<void> = Promise.resolve()
 export function keepSpend(record: SpendRecord): Promise<void> {
   queue = queue
     .then(async () => {
-      const ring = (await chrome.storage.local.get(SPEND_KEY))[SPEND_KEY]
-      await chrome.storage.local.set({ [SPEND_KEY]: spendRingWith(ring, record) })
+      const ring = await read(SPEND_KEY)
+      await write({ [SPEND_KEY]: spendRingWith(ring, record) })
     })
     .catch(() => undefined)
   return queue
