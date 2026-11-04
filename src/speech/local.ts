@@ -1,10 +1,15 @@
 import { CONNECTIVE_HOLD_MS } from '../core/chain.ts'
 import { COMMAND_FORMS, extendsCommand } from '../core/commandPrefix.ts'
 import { createAssembler } from './assembler.ts'
-import type { AssemblerOptions } from './assembler.ts'
-import { ASR_PATH, ASR_SAMPLE_RATE, INSTANT_SETTLE_MS, LOCAL_HOLD_MS, ONSET_HOLD_MS, authorizes, parseAsrMessage } from './asrProtocol.ts'
-import type { AsrClientMessage, AsrServerMessage, EndpointMode, SpeakerDecision, SpeakerReason, SpeakerSessionInfo } from './asrProtocol.ts'
+import type { Assembler, AssemblerOptions } from './assembler.ts'
+import { ASR_PATH, LOCAL_HOLD_MS, parseAsrMessage } from './asrProtocol.ts'
+import type { AsrServerMessage } from './asrProtocol.ts'
+import { createLocalState, localStep } from './local/machine.ts'
+import type { AssemblerOp, LocalEffect, LocalEvent, LocalTimer } from './local/machine.ts'
 import type { Recognizer, RecognizerHandlers } from './recognizer.ts'
+
+// Round 13 (SPEECH): the recogniser's decisions are local/machine.ts; its numbers are exported here as before.
+export { MAX_BUFFERED_BYTES, RECONNECT_MS, STRICT_FLUSH_WAIT_MS } from './local/machine.ts'
 
 /** The parts of the browser's WebSocket this recogniser uses. */
 export interface SocketLike {
@@ -55,25 +60,6 @@ export interface LocalOptions {
   longerCommands?: readonly string[]
 }
 
-/** Round 9 (30.1): the waits before each new try in an outage; the last one repeats. */
-export const RECONNECT_MS = [1000, 2000, 4000, 5000] as const
-
-/** Round 9 (30.1): the wait before try number `attempt` (1 for the first try after a failure). */
-function reconnectDelay(attempt: number): number {
-  return RECONNECT_MS[Math.min(Math.max(attempt, 1), RECONNECT_MS.length) - 1] ?? 5000
-}
-
-/**
- * Round 10 (review 2): with only the owner obeyed, a flush waits at most this long for the final or
- * rejection of the utterance in progress; then what is held goes and the utterance is forgotten. A
- * server that closes every signalled utterance (31.2) answers well within it; this is the guard for
- * one that does not (an older server, a lost message).
- */
-export const STRICT_FLUSH_WAIT_MS = 3000
-
-/** Round 10 (31.3): stands for an utterance in progress whose words the server withheld; never delivered. */
-const SPEAKING = '\u2026'
-
 /** Round 7: after this many dropped finals in a row the bar says once to teach the voice again. */
 export const RETRAIN_AFTER_DROPS = 3
 
@@ -92,14 +78,6 @@ export function dropsFinal(onlyOwner: boolean, speaker: 'owner' | 'other' | 'unk
 }
 
 const OPEN = 1
-const RETRY_MS = 500
-/** Tries to bring back a lost connection before giving up. */
-const MAX_RETRIES = 3
-const MIC_BLOCKED = 'The microphone is blocked or missing. Allow it in the address bar, or type instead.'
-/** Bytes of audio per millisecond on the wire: float32 at 16 kHz. */
-const BYTES_PER_MS = (ASR_SAMPLE_RATE * 4) / 1000
-/** Audio the socket may hold unsent before frames are dropped: 2 s. */
-export const MAX_BUFFERED_BYTES = 2000 * BYTES_PER_MS
 
 /** The browser's websocket to the recogniser, at address or at /api/asr on the page's own host. */
 export function browserSocket(events: SocketEvents, address?: string): SocketLike {
@@ -111,13 +89,159 @@ export function browserSocket(events: SocketEvents, address?: string): SocketLik
   return ws
 }
 
-/** Lower-case words without punctuation, for comparing what was released with what the server finalises. */
-function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter((word) => word !== '')
+/** The messages that change nothing in the machine: the shell hands them to the handlers as they come. */
+function forward(handlers: RecognizerHandlers, message: AsrServerMessage): boolean {
+  switch (message.type) {
+    case 'lag':
+      handlers.onLag?.(message.ms)
+      return true
+    case 'enrolled': {
+      const detail = { ...(message.reason === undefined ? {} : { reason: message.reason }), ...(message.heldOut === undefined ? {} : { heldOut: message.heldOut }) }
+      if (Object.keys(detail).length > 0) handlers.onEnrolled?.(message.ok, message.seconds, message.phrases, detail)
+      else handlers.onEnrolled?.(message.ok, message.seconds, message.phrases)
+      return true
+    }
+    case 'enrolPhrase':
+      if (message.problem === undefined) handlers.onEnrolPhrase?.(message.count)
+      else handlers.onEnrolPhrase?.(message.count, message.problem)
+      return true
+    case 'speakerStatus':
+      handlers.onSpeakerStatus?.(message.readiness)
+      return true
+    case 'speakerTested':
+      handlers.onSpeakerTested?.(message.result, message.score)
+      return true
+    case 'profileDeleted':
+      handlers.onProfileDeleted?.(message.ok)
+      return true
+    default:
+      return false
+  }
+}
+
+/** What the recogniser's effects run against. */
+interface LocalShell {
+  handlers: RecognizerHandlers
+  options: LocalOptions
+  assembler: Assembler
+  socket: SocketLike | null
+  audio: AudioSource | null
+  timers: Map<LocalTimer, ReturnType<typeof setTimeout>>
+  dispatch(event: LocalEvent, frame?: Float32Array<ArrayBuffer>): void
+  connect(): void
+  listen(): void
+}
+
+/** The handlers' side of the effects, each called with exactly the arguments it had before round 13. */
+function tellHandlers(sh: LocalShell, effect: Extract<LocalEffect, { kind: 'interim' | 'utterance' | 'continued' | 'stable' | 'lag' | 'foreign' | 'connection' | 'error' | 'unavailable' }>): void {
+  const h = sh.handlers
+  switch (effect.kind) {
+    case 'interim':
+      h.onInterim(effect.text)
+      return
+    case 'utterance':
+      if (effect.decision === undefined) h.onUtterance(effect.text)
+      else h.onUtterance(effect.text, effect.decision)
+      return
+    case 'continued':
+      if (effect.decision === undefined) h.onUtteranceContinued?.(effect.text, effect.added)
+      else h.onUtteranceContinued?.(effect.text, effect.added, effect.decision)
+      return
+    case 'stable':
+      h.onStable?.(effect.text, effect.decision)
+      return
+    case 'lag':
+      h.onLag?.(effect.ms)
+      return
+    case 'foreign':
+      if (effect.reason === undefined) h.onForeign?.(effect.streak)
+      else h.onForeign?.(effect.streak, effect.reason)
+      return
+    case 'connection':
+      h.onConnection?.(effect.state)
+      return
+    case 'error':
+      h.onError(effect.message)
+      return
+    case 'unavailable':
+      sh.options.onUnavailable()
+      return
+  }
+}
+
+function runAssembler(assembler: Assembler, op: AssemblerOp): void {
+  switch (op.op) {
+    case 'activity':
+      if (op.holdMs === undefined) assembler.activity()
+      else assembler.activity(op.holdMs)
+      return
+    case 'final':
+      assembler.final(op.text)
+      return
+    case 'releaseNow':
+      assembler.releaseNow()
+      return
+    case 'noteDelivered':
+      assembler.noteDelivered(op.text)
+      return
+    case 'dispose':
+      assembler.dispose()
+      return
+  }
+}
+
+const cancelTimer = (sh: LocalShell, name: LocalTimer): void => {
+  const handle = sh.timers.get(name)
+  if (handle !== undefined) clearTimeout(handle)
+  sh.timers.delete(name)
+}
+
+/** Runs one effect of the recogniser's machine. frame: the microphone frame of a frame event. */
+function runLocalEffect(sh: LocalShell, effect: LocalEffect, frame: Float32Array<ArrayBuffer> | undefined): void {
+  switch (effect.kind) {
+    case 'assembler':
+      runAssembler(sh.assembler, effect)
+      return
+    case 'send':
+      sh.socket?.send(JSON.stringify(effect.message))
+      return
+    case 'sendFrame':
+      if (frame !== undefined) sh.socket?.send(frame.buffer)
+      return
+    case 'connect':
+      sh.connect()
+      return
+    case 'closeSocket': {
+      const ws = sh.socket
+      sh.socket = null
+      ws?.close()
+      return
+    }
+    case 'startAudio':
+      sh.listen()
+      return
+    case 'stopAudio':
+      sh.audio?.stop()
+      sh.audio = null
+      return
+    case 'startTimer': {
+      cancelTimer(sh, effect.name)
+      const name = effect.name
+      sh.timers.set(
+        name,
+        setTimeout(() => {
+          sh.timers.delete(name)
+          sh.dispatch({ kind: 'timer', name, idle: sh.assembler.idle() })
+        }, effect.ms),
+      )
+      return
+    }
+    case 'cancelTimer':
+      cancelTimer(sh, effect.name)
+      return
+    default:
+      tellHandlers(sh, effect)
+  }
 }
 
 /**
@@ -131,505 +255,78 @@ function words(text: string): string[] {
  * unsent, and the server's lag messages and the local drops both reach onLag. A flush asks the
  * server for the final of the utterance in progress, releases a settling quick reply at once, and
  * delivers what the assembler holds without the hold (joined with that final when one is coming).
+ *
+ * Round 13 (SPEECH): the decisions are src/speech/local/machine.ts (localStep); this shell holds
+ * the socket, the audio source, the assembler and the timers.
  */
-// oxlint-disable-next-line max-lines-per-function, complexity -- SPEECH removes this
-export function createLocalRecognizer(
-  handlers: RecognizerHandlers,
-  isInstant: (text: string) => boolean,
-  options: LocalOptions,
-): Recognizer {
+export function createLocalRecognizer(handlers: RecognizerHandlers, isInstant: (text: string) => boolean, options: LocalOptions): Recognizer {
   // Round 4 (the chain lane): a final ending with a connective is held CONNECTIVE_HOLD_MS, and one
   // starting with a connective soon after a delivery continues it. Only this block is the chain's.
   // Round 10 (31.3): with only the owner obeyed, only authorized finals enter the assembler, and
-  // what it delivers carries the decision of the newest of them.
+  // what it delivers carries the decision of the newest of them (the machine's delivered and continued).
   const strict = options.onlyOwner === true
   /** Round 10 (33.3): a quick reply may go from a partial, unless a longer command starts with its words. */
   const longer = options.longerCommands ?? COMMAND_FORMS
   const releasable = (text: string): boolean => isInstant(text) && !extendsCommand(text, longer)
-  /** The decision of the newest authorized final; null when none (or after a lost connection). */
-  let authorized: SpeakerDecision | null = null
-  const continuedWith = (text: string, added: string): void => {
-    if (!strict) {
-      handlers.onUtteranceContinued?.(text, added)
-      return
-    }
-    if (authorized !== null) handlers.onUtteranceContinued?.(text, added, authorized)
-  }
+  const connectTo = options.connect ?? ((events: SocketEvents) => browserSocket(events, options.address))
+  let state = createLocalState(strict, options.keepTrying === true)
+  const open = (): boolean => sh.socket?.readyState === OPEN
   const chained: Pick<AssemblerOptions, 'connectiveHoldMs' | 'onUtteranceContinued'> = {
     connectiveHoldMs: CONNECTIVE_HOLD_MS,
-    ...(handlers.onUtteranceContinued ? { onUtteranceContinued: continuedWith } : {}),
+    ...(handlers.onUtteranceContinued ? { onUtteranceContinued: (text: string, added: string) => sh.dispatch({ kind: 'continued', text, added }) } : {}),
   }
-  const delivered = strict
-    ? (text: string): void => {
-        if (authorized !== null) handlers.onUtterance(text, authorized)
+  const sh: LocalShell = {
+    handlers,
+    options,
+    assembler: createAssembler({ holdMs: options.holdMs ?? LOCAL_HOLD_MS, onUtterance: (text) => sh.dispatch({ kind: 'delivered', text }), isInstant, ...chained }),
+    socket: null,
+    audio: null,
+    timers: new Map(),
+    dispatch(event, frame) {
+      const out = localStep(state, event)
+      state = out.state
+      for (const effect of out.effects) runLocalEffect(sh, effect, frame)
+    },
+    connect() {
+      const onMessage = (data: unknown): void => {
+        if (sh.socket !== ws || typeof data !== 'string') return
+        const message = parseAsrMessage(data)
+        if (!message || forward(handlers, message)) return
+        sh.dispatch({ kind: 'message', message, open: open(), idle: sh.assembler.idle(), instant: message.type === 'partial' && releasable(message.text) })
       }
-    : handlers.onUtterance
-  const assembler = createAssembler({ holdMs: options.holdMs ?? LOCAL_HOLD_MS, onUtterance: delivered, isInstant, ...chained })
-  const connect = options.connect ?? ((events: SocketEvents) => browserSocket(events, options.address))
-  let running = false
-  let served = false
-  let attempts = 0
-  let socket: SocketLike | null = null
-  let audio: AudioSource | null = null
-  let retry: ReturnType<typeof setTimeout> | null = null
-  /** Round 9 (30.1): the last connection state reported, so each change is reported once. */
-  let connection: 'connecting' | 'connected' | 'down' | null = null
-  const report = (state: 'connecting' | 'connected' | 'down'): void => {
-    if (connection === state) return
-    connection = state
-    handlers.onConnection?.(state)
-  }
-  let settle: ReturnType<typeof setTimeout> | null = null
-  let settling = ''
-  /** The words of a quick reply released from a partial, until the server's final for them arrives. */
-  let released: string[] | null = null
-  /** The last partial of the utterance in progress; empty after its final. */
-  let current = ''
-  /** Round 10 (#7, lane LATE review 2): the held final was already held once more for the detector's onset. */
-  let onsetHeld = false
-  /** A flush was sent while an utterance was in progress: its final is delivered without the hold. */
-  let flushed = false
-  /** Frames not sent because the socket was full; the next sent frame ends the lag. */
-  let dropping = false
-
-  /** Round 10 (review 2): the bounded wait of a flush with only the owner obeyed. */
-  let flushWait: ReturnType<typeof setTimeout> | null = null
-  const clearFlushWait = (): void => {
-    if (flushWait !== null) clearTimeout(flushWait)
-    flushWait = null
-  }
-
-  const cancelSettle = (): void => {
-    if (settle !== null) clearTimeout(settle)
-    settle = null
-    settling = ''
-  }
-
-  const releaseInstant = (text: string): void => {
-    released = words(text)
-    handlers.onInterim('')
-    // Round 5 (review M8): a quick reply past the assembler still counts as the last delivery.
-    assembler.noteDelivered(text)
-    handlers.onUtterance(text)
-  }
-
-  const onPartial = (text: string): void => {
-    // A partial after a flush is the flushed utterance still being decoded (the frames queued before
-    // the flush); its final is still the one owed at once.
-    current = text
-    // Round 10 (31.3): unverified words are inert: never shown, typed or released as a quick reply.
-    if (strict) {
-      if (text !== '') assembler.activity()
-      return
-    }
-    if (released !== null) {
-      // Still the reply already released: nothing new to show.
-      const heard = words(text)
-      const extra = heard.length > released.length || heard.some((word, i) => word !== released?.[i])
-      handlers.onInterim(extra ? text : '')
-      if (extra) assembler.activity()
-      return
-    }
-    if (text !== '') assembler.activity()
-    handlers.onInterim(text)
-    if (text === settling) return
-    cancelSettle()
-    if (text === '' || !assembler.idle() || !releasable(text)) return
-    settling = text
-    settle = setTimeout(() => {
-      settle = null
-      settling = ''
-      if (!assembler.idle()) return
-      releaseInstant(text)
-    }, INSTANT_SETTLE_MS)
-  }
-
-  /**
-   * Round 10 (#7, 33.3): the server heard PAUSE_MS of silence after these words. A quick reply
-   * settling on exactly these words goes now instead of after INSTANT_SETTLE_MS; its final is then
-   * swallowed as for any released reply. Never with only the owner on (onPartial never settles there).
-   */
-  const onPause = (text: string): void => {
-    // QUICK review 2 (32.3): the pause starts no early ask (it asked on words the final did not keep).
-    if (strict || settling === '' || text !== settling) return
-    cancelSettle()
-    if (assembler.idle()) releaseInstant(text)
-  }
-
-  const onFinal = (text: string): void => {
-    clearFlushWait()
-    cancelSettle()
-    handlers.onInterim('')
-    current = ''
-    const atOnce = flushed
-    flushed = false
-    const before = released
-    released = null
-    if (before === null) {
-      // Round 10 prompt 6 (QUICK, 32.3): before the hold, an ask may start on these words. Strict:
-      // onFinal runs only for an authorized final, and its decision goes with the words.
-      if (text !== '') handlers.onStable?.(text, strict ? (authorized ?? undefined) : undefined)
-      assembler.final(text)
-    } else {
-      const heard = words(text)
-      // The final is the same breath heard again. The model often changes its mind by a word
-      // ("saada" becomes "saadake", "keri alla" becomes "keri alla ja"); the command has already
-      // run, so a final no more than one word longer than what was released is that breath and is dropped.
-      if (heard.length > before.length + 1) {
-        const same = before.every((word, i) => heard[i] === word)
-        if (!same) assembler.final(text)
-        else {
-          // Drop the released words; keep the rest as the user said it.
-          const rest = text.trim().split(/\s+/).slice(before.length).join(' ')
-          if (rest !== '') assembler.final(rest)
-        }
+      const onClose = (): void => {
+        if (sh.socket !== ws) return
+        sh.socket = null
+        sh.dispatch({ kind: 'closed' })
       }
-    }
-    if (atOnce) assembler.releaseNow()
+      const ws = connectTo({ message: onMessage, close: onClose })
+      sh.socket = ws
+    },
+    listen() {
+      const source = options.audio()
+      sh.audio = source
+      source
+        .start((samples) => sh.dispatch({ kind: 'frame', open: open(), buffered: sh.socket?.bufferedAmount ?? 0 }, samples))
+        .catch(() => {
+          if (sh.audio === source) sh.dispatch({ kind: 'micBlocked' })
+        })
+    },
   }
-
-  // ---- The owner's voice (round 4, VOICE lane; ARCHITECTURE 24.2) ----
-  /**
-   * A final the server marks as another voice, while only the owner is obeyed: nothing is
-   * delivered. The preview its partials typed stays in the box until the owner's next utterance
-   * begins, when the engine takes it back (an empty utterance would cancel the model work of an
-   * earlier one, so none is sent). Words held from an earlier flush still go.
-   */
-  /** Round 7: finals dropped in a row; an obeyed final resets it. */
-  let dropStreak = 0
-  /** Round 10 (31.3): the session and profile version the server announced on this socket; null until then. */
-  let expected: SpeakerSessionInfo | null = null
-  /** Round 10: the newest segment authorized on this socket. */
-  let lastSegment = 0
-  const forgetAuthorization = (): void => {
-    expected = null
-    lastSegment = 0
-    authorized = null
-  }
-  const onForeignFinal = (reason?: SpeakerReason): void => {
-    clearFlushWait()
-    cancelSettle()
-    handlers.onInterim('')
-    current = ''
-    released = null
-    const atOnce = flushed
-    flushed = false
-    if (atOnce) assembler.releaseNow()
-    dropStreak += 1
-    if (reason === undefined) handlers.onForeign?.(dropStreak)
-    else handlers.onForeign?.(dropStreak, reason)
-  }
-  /** Round 10 (31.3): a final while only the owner is obeyed: delivered only when its own decision authorizes it. */
-  const strictFinal = (message: Extract<AsrServerMessage, { type: 'final' }>): void => {
-    const decision = message.decision
-    if (decision !== undefined && message.segment === decision.segmentId && authorizes(decision, expected, lastSegment)) {
-      lastSegment = decision.segmentId
-      authorized = decision
-      dropStreak = 0
-      onFinal(message.text)
-      return
-    }
-    onForeignFinal(decision?.reason ?? 'verification_error')
-  }
-  const send = (message: AsrClientMessage): boolean => {
-    if (socket?.readyState !== OPEN) return false
-    socket.send(JSON.stringify(message))
-    return true
-  }
-  /** An enrolment asked before the socket was ready is sent at ready. */
-  let enrolWanted: number | null = null
-  const sendEnrol = (seconds: number): void => {
-    if (send({ type: 'enrol', seconds })) enrolWanted = null
-    else enrolWanted = seconds
-  }
-  /** Round 7: a scripted enrolment asked before the socket was ready is sent at ready. */
-  let scriptWanted: number | null = null
-  const sendScript = (phrases: number): void => {
-    if (send({ type: 'enrolScript', phrases })) scriptWanted = null
-    else scriptWanted = phrases
-  }
-  /** Round 10 (31.7): speaker requests asked before the socket was ready, sent at ready in this order. */
-  let speakerWanted: Array<'speakerStatus' | 'speakerTest' | 'profileDelete'> = []
-  const sendSpeaker = (type: 'speakerStatus' | 'speakerTest' | 'profileDelete'): void => {
-    if (!send({ type })) speakerWanted.push(type)
-  }
-  /** Round 10 (#7, 33.2): the endpoint mode the engine wants, and the one this socket was told. */
-  let endpointWanted: EndpointMode | null = null
-  let endpointTold: EndpointMode | null = null
-  const tellEndpoint = (): void => {
-    if (endpointWanted === null || endpointWanted === endpointTold) return
-    if (send({ type: 'endpoint', mode: endpointWanted })) endpointTold = endpointWanted
-  }
-  /** Right after ready: the server knows the mode, and any enrolment that waited for the connection goes. */
-  const afterReady = (): void => {
-    endpointTold = null
-    tellEndpoint()
-    // Round 10 (31.7): with only the owner on, every connection (start, reconnect, a new server or engine) asks the readiness.
-    if (options.onlyOwner === true) {
-      send({ type: 'onlyOwner', on: true })
-      send({ type: 'speakerStatus' })
-    }
-    if (enrolWanted !== null) sendEnrol(enrolWanted)
-    if (scriptWanted !== null) sendScript(scriptWanted)
-    const waiting = speakerWanted
-    speakerWanted = []
-    for (const type of waiting) sendSpeaker(type)
-  }
-  // ---- end of the owner's voice ----
-
-  const teardown = (): void => {
-    clearFlushWait()
-    forgetAuthorization()
-    if (retry !== null) clearTimeout(retry)
-    retry = null
-    cancelSettle()
-    released = null
-    current = ''
-    flushed = false
-    dropping = false
-    const ws = socket
-    socket = null
-    ws?.close()
-    audio?.stop()
-    audio = null
-    assembler.dispose()
-    handlers.onInterim('')
-  }
-
-  const giveUp = (): void => {
-    running = false
-    teardown()
-    options.onUnavailable()
-  }
-
-  const sendFrame = (samples: Float32Array<ArrayBuffer>): void => {
-    if (socket?.readyState !== OPEN) return
-    if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
-      // The network is not taking the audio: queuing more would only make the delay longer.
-      dropping = true
-      handlers.onLag?.(Math.round(socket.bufferedAmount / BYTES_PER_MS))
-      return
-    }
-    if (dropping) {
-      dropping = false
-      handlers.onLag?.(0)
-    }
-    socket.send(samples.buffer)
-  }
-
-  const listen = (): void => {
-    const source = options.audio()
-    audio = source
-    source.start(sendFrame).catch(() => {
-      if (audio !== source || !running) return
-      running = false
-      teardown()
-      handlers.onError(MIC_BLOCKED)
-    })
-  }
-
-  const open = (): void => {
-    retry = null
-    if (!running) return
-    const onMessage = (data: unknown): void => {
-      if (socket !== ws || typeof data !== 'string') return
-      const message = parseAsrMessage(data)
-      if (!message) return
-      switch (message.type) {
-        case 'ready':
-          served = true
-          attempts = 0
-          report('connected')
-          afterReady()
-          listen()
-          return
-        case 'unavailable':
-          giveUp()
-          return
-        case 'partial':
-          onPartial(message.text)
-          return
-        case 'pause':
-          onPause(message.text)
-          return
-        case 'final':
-          onsetHeld = false
-          if (strict) strictFinal(message)
-          else {
-            dropStreak = 0
-            onFinal(message.text)
-          }
-          return
-        case 'rejected':
-          if (strict) onForeignFinal(message.decision.reason)
-          return
-        case 'activity':
-          // Round 10 (#7, lane LATE review 2): the speech detector heard speech start: a held final waits for it
-          // (the words after a pause inside a command join it), once per final, so noise cannot hold it for ever.
-          if (message.onset === true) {
-            if (!assembler.idle() && !onsetHeld) {
-              onsetHeld = true
-              assembler.activity(ONSET_HOLD_MS)
-            }
-            return
-          }
-          // Round 10 (31.2): speech in progress, words withheld by the server: an utterance is in
-          // progress (for a flush) and the hold stays alive; nothing is shown or typed.
-          if (strict) onPartial(SPEAKING)
-          return
-        case 'speakerSession':
-          // A new session starts the segments over; a new profile version (after enrolment) in the same session does not.
-          if (expected?.sessionId !== message.sessionId) lastSegment = 0
-          expected = { sessionId: message.sessionId, profileVersion: message.profileVersion }
-          return
-        case 'lag':
-          handlers.onLag?.(message.ms)
-          return
-        case 'enrolled': {
-          const detail = { ...(message.reason === undefined ? {} : { reason: message.reason }), ...(message.heldOut === undefined ? {} : { heldOut: message.heldOut }) }
-          if (Object.keys(detail).length > 0) handlers.onEnrolled?.(message.ok, message.seconds, message.phrases, detail)
-          else handlers.onEnrolled?.(message.ok, message.seconds, message.phrases)
-          return
-        }
-        case 'enrolPhrase':
-          if (message.problem === undefined) handlers.onEnrolPhrase?.(message.count)
-          else handlers.onEnrolPhrase?.(message.count, message.problem)
-          return
-        case 'speakerStatus':
-          handlers.onSpeakerStatus?.(message.readiness)
-          return
-        case 'speakerTested':
-          handlers.onSpeakerTested?.(message.result, message.score)
-          return
-        case 'profileDeleted':
-          handlers.onProfileDeleted?.(message.ok)
-          return
-      }
-    }
-
-    const onClose = (): void => {
-      if (socket !== ws) return
-      socket = null
-      // Round 10 (31.3): nothing verified on this connection runs after it; what is held goes.
-      if (strict) {
-        clearFlushWait()
-        forgetAuthorization()
-        assembler.dispose()
-        current = ''
-        flushed = false
-      }
-      audio?.stop()
-      audio = null
-      handlers.onInterim('')
-      if (!running) return
-      report('down')
-      // Round 9 (30.1): the extension waits for the server to come back, once per change on the strip.
-      if (options.keepTrying === true) {
-        attempts += 1
-        retry = setTimeout(open, reconnectDelay(attempts))
-        return
-      }
-      // Refused before it ever answered: nothing is listening on this machine.
-      if (!served) {
-        giveUp()
-        return
-      }
-      attempts += 1
-      if (attempts > MAX_RETRIES) {
-        giveUp()
-        return
-      }
-      retry = setTimeout(open, RETRY_MS)
-    }
-
-    const ws = connect({ message: onMessage, close: onClose })
-    socket = ws
-  }
-
-  /**
-   * Stopped while a flush waits for its final (the gaze left; the server is behind): the words in
-   * progress are delivered as last heard, and whatever is held goes with them, rather than being
-   * dropped with the socket. Without a flush a stop drops the utterance in progress and what is
-   * held, as before (he stopped: those words were not asked for).
-   */
-  const deliverPending = (): void => {
-    if (!flushed) return
-    // Round 10 (31.3): words never verified are never delivered.
-    if (current !== '' && released === null && !strict) assembler.final(current)
-    assembler.releaseNow()
-  }
-
+  const dispatch = (event: LocalEvent): void => sh.dispatch(event)
   return {
     supported: true,
-    start() {
-      if (running) return
-      running = true
-      served = false
-      attempts = 0
-      connection = null
-      report('connecting')
-      open()
-    },
-    stop() {
-      if (running) deliverPending()
-      running = false
-      teardown()
-    },
+    start: () => dispatch({ kind: 'start' }),
+    stop: () => dispatch({ kind: 'stop' }),
     setLang() {
       // One model hears Estonian and English.
     },
-    setEndpointMode(mode) {
-      endpointWanted = mode
-      tellEndpoint()
-    },
-    flush() {
-      if (!running) return
-      const asked = socket?.readyState === OPEN
-      if (asked) socket?.send(JSON.stringify({ type: 'flush' } satisfies AsrClientMessage))
-      if (settling !== '') {
-        const text = settling
-        cancelSettle()
-        if (assembler.idle()) releaseInstant(text)
-      }
-      // With words in progress the server's final is moments away: it joins what is held, then all goes at once.
-      if (asked && current !== '' && released === null) {
-        flushed = true
-        if (strict) {
-          // Round 10 (review 2): never wait for ever on an utterance the server did not close.
-          clearFlushWait()
-          flushWait = setTimeout(() => {
-            flushWait = null
-            if (!flushed) return
-            flushed = false
-            current = ''
-            assembler.releaseNow()
-          }, STRICT_FLUSH_WAIT_MS)
-        }
-        return
-      }
-      assembler.releaseNow()
-    },
-    enrol(seconds) {
-      if (!running) return
-      sendEnrol(seconds)
-    },
-    enrolScript(phrases) {
-      if (!running) return
-      sendScript(phrases)
-    },
-    enrolFinish() {
-      if (!running) return
-      scriptWanted = null
-      send({ type: 'enrolFinish' })
-    },
-    speakerStatus() {
-      if (running) sendSpeaker('speakerStatus')
-    },
-    speakerTest() {
-      if (running) sendSpeaker('speakerTest')
-    },
-    deleteProfile() {
-      if (running) sendSpeaker('profileDelete')
-    },
+    setEndpointMode: (mode) => dispatch({ kind: 'endpointMode', mode, open: open() }),
+    flush: () => dispatch({ kind: 'flush', open: open(), idle: sh.assembler.idle() }),
+    enrol: (seconds) => dispatch({ kind: 'enrol', seconds, open: open() }),
+    enrolScript: (phrases) => dispatch({ kind: 'enrolScript', phrases, open: open() }),
+    enrolFinish: () => dispatch({ kind: 'enrolFinish', open: open() }),
+    speakerStatus: () => dispatch({ kind: 'speaker', request: 'speakerStatus', open: open() }),
+    speakerTest: () => dispatch({ kind: 'speaker', request: 'speakerTest', open: open() }),
+    deleteProfile: () => dispatch({ kind: 'speaker', request: 'profileDelete', open: open() }),
   }
 }

@@ -13,7 +13,7 @@ import type { DecodeResult, Decoder, DecoderExtras, OnlineRecognizerLike, Online
 import { NO_GATE_READINESS, decoderInThread } from './asrSession.ts'
 import { loadVad } from './vad.ts'
 import { PROFILE_FILE, SPEAKER_DIR, speakerGates } from './speaker.ts'
-import type { Judgement, SpeakerGate, SpeakerTest, SpeakerVerification } from './speaker.ts'
+import type { Judgement, SpeakerGate, SpeakerTest, SpeakerVerification } from './speakerTypes.ts'
 import { loadSpeakerModel } from './speakerModel.ts'
 
 /** Main thread to worker. The frame's buffer is transferred, not copied. judge and enrol are round 4 (the speaker gate). */
@@ -102,128 +102,163 @@ export function openDecoderExtras(root: string, env: NodeJS.ProcessEnv = process
   return { vad: vad.ok ? vad.create : null, capture: captureFromEnv(env) }
 }
 
+/** One message type of ToWorker. */
+type ToWorkerOf<K extends ToWorker['type']> = Extract<ToWorker, { type: K }>
+
+/** The worker's side of its streams (round 13: split by message, so no handler is the whole switch). */
+interface Served {
+  port: NonNullable<typeof parentPort>
+  streams: Map<number, Decoder>
+  open(profile?: string): Decoder
+}
+
+const reply = (w: Served, body: FromWorker): void => w.port.postMessage(body)
+const failedReply = (id: number, seq: number, error: unknown): FromWorker => ({ type: 'failed', id, seq, message: String(error) })
+
+function workerAccept(w: Served, message: ToWorkerOf<'accept'>): void {
+  const decoder = w.streams.get(message.id)
+  if (!decoder) return
+  try {
+    const result = decoder.accept(message.samples)
+    if (result instanceof Promise) {
+      result.then(
+        (value) => reply(w, { type: 'result', id: message.id, seq: message.seq, result: value }),
+        (error: unknown) => reply(w, failedReply(message.id, message.seq, error)),
+      )
+    } else reply(w, { type: 'result', id: message.id, seq: message.seq, result })
+  } catch (error) {
+    reply(w, failedReply(message.id, message.seq, error))
+  }
+}
+
+function workerJudge(w: Served, message: ToWorkerOf<'judge'>): void {
+  const decoder = w.streams.get(message.id)
+  if (!decoder) {
+    reply(w, { type: 'judged', id: message.id, seq: message.seq, judgement: null })
+    return
+  }
+  try {
+    Promise.resolve(decoder.judge?.() ?? null).then(
+      (judgement) => reply(w, { type: 'judged', id: message.id, seq: message.seq, judgement }),
+      (error: unknown) => reply(w, failedReply(message.id, message.seq, error)),
+    )
+  } catch (error) {
+    reply(w, failedReply(message.id, message.seq, error))
+  }
+}
+
+function workerVerify(w: Served, message: ToWorkerOf<'verify'>): void {
+  const decoder = w.streams.get(message.id)
+  if (!decoder?.verify) {
+    reply(w, { type: 'verified', id: message.id, seq: message.seq, verification: { judgement: null, reason: 'verification_error', profileVersion: '' } })
+    return
+  }
+  try {
+    Promise.resolve(decoder.verify()).then(
+      (verification) => reply(w, { type: 'verified', id: message.id, seq: message.seq, verification }),
+      (error: unknown) => reply(w, failedReply(message.id, message.seq, error)),
+    )
+  } catch (error) {
+    reply(w, failedReply(message.id, message.seq, error))
+  }
+}
+
+function workerVersion(w: Served, message: ToWorkerOf<'version'>): void {
+  const decoder = w.streams.get(message.id)
+  let version = ''
+  try {
+    const v = decoder?.profileVersion?.()
+    version = typeof v === 'string' ? v : ''
+  } catch {
+    version = ''
+  }
+  reply(w, { type: 'versioned', id: message.id, seq: message.seq, version })
+}
+
+function workerEnrol(w: Served, message: ToWorkerOf<'enrol'>): void {
+  const done = (ok: boolean): void => reply(w, { type: 'enrolled', id: message.id, seq: message.seq, ok })
+  const learning = w.streams.get(message.id)?.enrol?.(message.seconds)
+  if (!learning) done(false)
+  else learning.then(done, () => done(false))
+}
+
+function workerScript(w: Served, message: ToWorkerOf<'enrolScript'>): void {
+  const done = (result: ScriptResult): void => reply(w, { type: 'scripted', id: message.id, seq: message.seq, result })
+  const learning = w.streams.get(message.id)?.enrolScript?.(message.phrases, (count, problem) => reply(w, { type: 'enrolPhrase', id: message.id, seq: message.seq, count, ...(problem === undefined ? {} : { problem }) }))
+  if (!learning) done({ ok: false, phrases: 0, seconds: 0 })
+  else learning.then(done, () => done({ ok: false, phrases: 0, seconds: 0 }))
+}
+
+function workerSpeaker(w: Served, message: ToWorkerOf<'speaker'>): void {
+  const decoder = w.streams.get(message.id)
+  const spoke = (body: { readiness?: SpeakerReadiness; test?: SpeakerTest; deleted?: boolean }): void => reply(w, { type: 'spoke', id: message.id, seq: message.seq, ...body })
+  try {
+    if (message.op === 'readiness') void Promise.resolve(decoder?.readiness?.() ?? NO_GATE_READINESS).then((readiness) => spoke({ readiness }), () => spoke({ readiness: NO_GATE_READINESS }))
+    else if (message.op === 'test') void Promise.resolve(decoder?.test?.() ?? { result: 'unavailable' as const }).then((test) => spoke({ test }), () => spoke({ test: { result: 'unavailable' } }))
+    else void Promise.resolve(decoder?.deleteProfile?.() ?? false).then((deleted) => spoke({ deleted }), () => spoke({ deleted: false }))
+  } catch {
+    spoke(message.op === 'readiness' ? { readiness: NO_GATE_READINESS } : message.op === 'test' ? { test: { result: 'unavailable' } } : { deleted: false })
+  }
+}
+
+function workerCapture(w: Served, message: ToWorkerOf<'capture'>): void {
+  try {
+    void w.streams.get(message.id)?.capture?.(message.text, message.judgement)
+  } catch {
+    // Calibration only.
+  }
+}
+
+/** One message from the main thread. */
+function onToWorker(w: Served, message: ToWorker): void {
+  switch (message.type) {
+    case 'open':
+      w.streams.set(message.id, w.open(message.profile))
+      return
+    case 'accept':
+      workerAccept(w, message)
+      return
+    case 'reset':
+      w.streams.get(message.id)?.reset()
+      return
+    case 'endpoint':
+      w.streams.get(message.id)?.endpointMode?.(message.mode)
+      return
+    case 'close':
+      w.streams.get(message.id)?.close()
+      w.streams.delete(message.id)
+      return
+    case 'judge':
+      workerJudge(w, message)
+      return
+    case 'verify':
+      workerVerify(w, message)
+      return
+    case 'version':
+      workerVersion(w, message)
+      return
+    case 'enrol':
+      workerEnrol(w, message)
+      return
+    case 'enrolScript':
+      workerScript(w, message)
+      return
+    case 'enrolFinish':
+      w.streams.get(message.id)?.enrolFinish?.()
+      return
+    case 'speaker':
+      workerSpeaker(w, message)
+      return
+    case 'capture':
+      workerCapture(w, message)
+      return
+  }
+}
+
 /** The worker's side: one shared recogniser and speaker gate, one stream per session id. */
 function serve(port: NonNullable<typeof parentPort>, recognizer: OnlineRecognizerLike<OnlineStreamLike>, gateFor: (profile?: string) => SpeakerGate, extras: DecoderExtras): void {
-  const streams = new Map<number, Decoder>()
-  // oxlint-disable-next-line max-lines-per-function, complexity -- SPEECH removes this
-  port.on('message', (message: ToWorker) => {
-    switch (message.type) {
-      case 'open':
-        streams.set(message.id, decoderInThread(recognizer, gateFor(message.profile), extras))
-        return
-      case 'accept': {
-        const decoder = streams.get(message.id)
-        if (!decoder) return
-        const reply = (body: FromWorker): void => port.postMessage(body)
-        try {
-          const result = decoder.accept(message.samples)
-          if (result instanceof Promise) {
-            result.then(
-              (value) => reply({ type: 'result', id: message.id, seq: message.seq, result: value }),
-              (error: unknown) => reply({ type: 'failed', id: message.id, seq: message.seq, message: String(error) }),
-            )
-          } else reply({ type: 'result', id: message.id, seq: message.seq, result })
-        } catch (error) {
-          reply({ type: 'failed', id: message.id, seq: message.seq, message: String(error) })
-        }
-        return
-      }
-      case 'reset':
-        streams.get(message.id)?.reset()
-        return
-      case 'endpoint':
-        streams.get(message.id)?.endpointMode?.(message.mode)
-        return
-      case 'close':
-        streams.get(message.id)?.close()
-        streams.delete(message.id)
-        return
-      case 'judge': {
-        const decoder = streams.get(message.id)
-        const reply = (body: FromWorker): void => port.postMessage(body)
-        if (!decoder) {
-          reply({ type: 'judged', id: message.id, seq: message.seq, judgement: null })
-          return
-        }
-        try {
-          Promise.resolve(decoder.judge?.() ?? null).then(
-            (judgement) => reply({ type: 'judged', id: message.id, seq: message.seq, judgement }),
-            (error: unknown) => reply({ type: 'failed', id: message.id, seq: message.seq, message: String(error) }),
-          )
-        } catch (error) {
-          reply({ type: 'failed', id: message.id, seq: message.seq, message: String(error) })
-        }
-        return
-      }
-      case 'verify': {
-        const decoder = streams.get(message.id)
-        const reply = (body: FromWorker): void => port.postMessage(body)
-        if (!decoder?.verify) {
-          reply({ type: 'verified', id: message.id, seq: message.seq, verification: { judgement: null, reason: 'verification_error', profileVersion: '' } })
-          return
-        }
-        try {
-          Promise.resolve(decoder.verify()).then(
-            (verification) => reply({ type: 'verified', id: message.id, seq: message.seq, verification }),
-            (error: unknown) => reply({ type: 'failed', id: message.id, seq: message.seq, message: String(error) }),
-          )
-        } catch (error) {
-          reply({ type: 'failed', id: message.id, seq: message.seq, message: String(error) })
-        }
-        return
-      }
-      case 'version': {
-        const decoder = streams.get(message.id)
-        let version = ''
-        try {
-          const v = decoder?.profileVersion?.()
-          version = typeof v === 'string' ? v : ''
-        } catch {
-          version = ''
-        }
-        port.postMessage({ type: 'versioned', id: message.id, seq: message.seq, version } satisfies FromWorker)
-        return
-      }
-      case 'enrol': {
-        const decoder = streams.get(message.id)
-        const reply = (ok: boolean): void => port.postMessage({ type: 'enrolled', id: message.id, seq: message.seq, ok } satisfies FromWorker)
-        const learning = decoder?.enrol?.(message.seconds)
-        if (!learning) reply(false)
-        else learning.then(reply, () => reply(false))
-        return
-      }
-      case 'enrolScript': {
-        const decoder = streams.get(message.id)
-        const reply = (result: ScriptResult): void => port.postMessage({ type: 'scripted', id: message.id, seq: message.seq, result } satisfies FromWorker)
-        const learning = decoder?.enrolScript?.(message.phrases, (count, problem) => port.postMessage({ type: 'enrolPhrase', id: message.id, seq: message.seq, count, ...(problem === undefined ? {} : { problem }) } satisfies FromWorker))
-        if (!learning) reply({ ok: false, phrases: 0, seconds: 0 })
-        else learning.then(reply, () => reply({ ok: false, phrases: 0, seconds: 0 }))
-        return
-      }
-      case 'enrolFinish':
-        streams.get(message.id)?.enrolFinish?.()
-        return
-      case 'speaker': {
-        const decoder = streams.get(message.id)
-        const reply = (body: { readiness?: SpeakerReadiness; test?: SpeakerTest; deleted?: boolean }): void => port.postMessage({ type: 'spoke', id: message.id, seq: message.seq, ...body } satisfies FromWorker)
-        try {
-          if (message.op === 'readiness') void Promise.resolve(decoder?.readiness?.() ?? NO_GATE_READINESS).then((readiness) => reply({ readiness }), () => reply({ readiness: NO_GATE_READINESS }))
-          else if (message.op === 'test') void Promise.resolve(decoder?.test?.() ?? { result: 'unavailable' as const }).then((test) => reply({ test }), () => reply({ test: { result: 'unavailable' } }))
-          else void Promise.resolve(decoder?.deleteProfile?.() ?? false).then((deleted) => reply({ deleted }), () => reply({ deleted: false }))
-        } catch {
-          reply(message.op === 'readiness' ? { readiness: NO_GATE_READINESS } : message.op === 'test' ? { test: { result: 'unavailable' } } : { deleted: false })
-        }
-        return
-      }
-      case 'capture':
-        try {
-          void streams.get(message.id)?.capture?.(message.text, message.judgement)
-        } catch {
-          // Calibration only.
-        }
-        return
-    }
-  })
+  const w: Served = { port, streams: new Map(), open: (profile) => decoderInThread(recognizer, gateFor(profile), extras) }
+  port.on('message', (message: ToWorker) => onToWorker(w, message))
 }
 
 if (!isMainThread && parentPort) {
@@ -253,14 +288,166 @@ export function hostInThread(recognizer: OnlineRecognizerLike, ms: number, speak
   }
 }
 
+type Spoke = { readiness?: SpeakerReadiness; test?: SpeakerTest; deleted?: boolean }
+
+/** The main thread's open requests to the worker, by `${id}:${seq}` (round 13: one object, so the host's seams are functions). */
+interface Waiters {
+  pending: Map<string, { resolve(result: DecodeResult): void; reject(error: Error): void }>
+  judging: Map<string, { resolve(judgement: Judgement | null): void; reject(error: Error): void }>
+  verifying: Map<string, { resolve(verification: SpeakerVerification): void; reject(error: Error): void }>
+  versioning: Map<string, (version: string) => void>
+  enrolling: Map<string, (ok: boolean) => void>
+  scripting: Map<string, { resolve(result: ScriptResult): void; onPhrase(count: number, problem?: PhraseProblem): void }>
+  speaking: Map<string, (body: Spoke) => void>
+}
+
+const key = (id: number, seq: number): string => `${id}:${seq}`
+
+const createWaiters = (): Waiters => ({ pending: new Map(), judging: new Map(), verifying: new Map(), versioning: new Map(), enrolling: new Map(), scripting: new Map(), speaking: new Map() })
+
+/** One stream on the worker, as a Decoder: each request gets the next seq and waits for its answer. */
+function workerDecoder(worker: Worker, waiters: Waiters, id: number, profile?: string): Decoder {
+  let seq = 0
+  const next = (): number => {
+    seq += 1
+    return seq
+  }
+  /** Round 10 (31.7): one speaker request to the worker and its answer. */
+  const ask = (op: SpeakerOp): Promise<Spoke> => {
+    const mine = next()
+    return new Promise((resolveSpoke) => {
+      waiters.speaking.set(key(id, mine), resolveSpoke)
+      worker.postMessage({ type: 'speaker', id, seq: mine, op } satisfies ToWorker)
+    })
+  }
+  const post = (message: ToWorker): void => worker.postMessage(message)
+  post(profile === undefined ? { type: 'open', id } : { type: 'open', id, profile })
+  return {
+    accept(samples) {
+      const mine = next()
+      return new Promise<DecodeResult>((resolveResult, reject) => {
+        waiters.pending.set(key(id, mine), { resolve: resolveResult, reject })
+        // The session hands over its copy of the frame, so the buffer moves threads instead of being copied.
+        const buffer = samples.buffer
+        worker.postMessage({ type: 'accept', id, seq: mine, samples } satisfies ToWorker, buffer instanceof ArrayBuffer ? [buffer] : [])
+      })
+    },
+    reset: () => post({ type: 'reset', id }),
+    endpointMode: (mode) => post({ type: 'endpoint', id, mode }),
+    close: () => post({ type: 'close', id }),
+    judge() {
+      const mine = next()
+      return new Promise<Judgement | null>((resolveJudgement, reject) => {
+        waiters.judging.set(key(id, mine), { resolve: resolveJudgement, reject })
+        post({ type: 'judge', id, seq: mine })
+      })
+    },
+    verify() {
+      const mine = next()
+      return new Promise<SpeakerVerification>((resolveVerification, reject) => {
+        waiters.verifying.set(key(id, mine), { resolve: resolveVerification, reject })
+        post({ type: 'verify', id, seq: mine })
+      })
+    },
+    profileVersion() {
+      const mine = next()
+      return new Promise<string>((resolveVersion) => {
+        waiters.versioning.set(key(id, mine), resolveVersion)
+        post({ type: 'version', id, seq: mine })
+      })
+    },
+    enrol(seconds) {
+      const mine = next()
+      return new Promise<boolean>((resolveEnrolment) => {
+        waiters.enrolling.set(key(id, mine), resolveEnrolment)
+        post({ type: 'enrol', id, seq: mine, seconds })
+      })
+    },
+    enrolScript(phrases, onPhrase) {
+      const mine = next()
+      return new Promise<ScriptResult>((resolveScript) => {
+        waiters.scripting.set(key(id, mine), { resolve: resolveScript, onPhrase })
+        post({ type: 'enrolScript', id, seq: mine, phrases })
+      })
+    },
+    enrolFinish: () => post({ type: 'enrolFinish', id }),
+    capture: (text, judgement) => post({ type: 'capture', id, text, judgement }),
+    readiness: () => ask('readiness').then((body) => body.readiness ?? NO_GATE_READINESS),
+    test: () => ask('test').then((body) => body.test ?? { result: 'unavailable' }),
+    deleteProfile: () => ask('delete').then((body) => body.deleted === true),
+  }
+}
+
+/** An answer from the worker to a request of a stream. */
+function settleFromWorker(waiters: Waiters, message: Exclude<FromWorker, { type: 'loaded' | 'unavailable' }>): void {
+  const k = key(message.id, message.seq)
+  switch (message.type) {
+    case 'result':
+      waiters.pending.get(k)?.resolve(message.result)
+      waiters.pending.delete(k)
+      return
+    case 'failed':
+      waiters.pending.get(k)?.reject(new Error(message.message))
+      waiters.pending.delete(k)
+      waiters.judging.get(k)?.reject(new Error(message.message))
+      waiters.judging.delete(k)
+      waiters.verifying.get(k)?.reject(new Error(message.message))
+      waiters.verifying.delete(k)
+      return
+    case 'verified':
+      waiters.verifying.get(k)?.resolve(message.verification)
+      waiters.verifying.delete(k)
+      return
+    case 'versioned':
+      waiters.versioning.get(k)?.(message.version)
+      waiters.versioning.delete(k)
+      return
+    case 'judged':
+      waiters.judging.get(k)?.resolve(message.judgement)
+      waiters.judging.delete(k)
+      return
+    case 'enrolled':
+      waiters.enrolling.get(k)?.(message.ok)
+      waiters.enrolling.delete(k)
+      return
+    case 'enrolPhrase':
+      waiters.scripting.get(k)?.onPhrase(message.count, message.problem)
+      return
+    case 'spoke':
+      waiters.speaking.get(k)?.(message)
+      waiters.speaking.delete(k)
+      return
+    case 'scripted':
+      waiters.scripting.get(k)?.resolve(message.result)
+      waiters.scripting.delete(k)
+      return
+  }
+}
+
+/** The worker exited: every open request is answered (rejected, or its safe answer). */
+function failAll(waiters: Waiters, code: number): void {
+  for (const entry of waiters.pending.values()) entry.reject(new Error(`decode worker exited with ${code}`))
+  waiters.pending.clear()
+  for (const entry of waiters.judging.values()) entry.reject(new Error(`decode worker exited with ${code}`))
+  waiters.judging.clear()
+  for (const entry of waiters.verifying.values()) entry.reject(new Error(`decode worker exited with ${code}`))
+  waiters.verifying.clear()
+  for (const entry of waiters.versioning.values()) entry('')
+  waiters.versioning.clear()
+  for (const entry of waiters.enrolling.values()) entry(false)
+  waiters.enrolling.clear()
+  for (const entry of waiters.scripting.values()) entry.resolve({ ok: false, phrases: 0, seconds: 0 })
+  waiters.scripting.clear()
+  for (const entry of waiters.speaking.values()) entry({})
+  waiters.speaking.clear()
+}
+
 /**
  * Starts the decode worker and resolves once its model is loaded. Resolves ok: false when the
  * worker cannot start (an older Node that does not run .ts, or the file missing) with reason
  * 'load_failed', or with the worker's own reason when the model or the addon is missing there.
  */
-// oxlint-disable-next-line max-lines-per-function, complexity -- SPEECH removes this
 export function startWorkerHost(root: string, entry: string): Promise<HostStart> {
-  // oxlint-disable-next-line max-lines-per-function, complexity -- SPEECH removes this
   return new Promise((resolve) => {
     let worker: Worker
     try {
@@ -269,24 +456,19 @@ export function startWorkerHost(root: string, entry: string): Promise<HostStart>
       resolve({ ok: false, reason: 'load_failed' })
       return
     }
-    const pending = new Map<string, { resolve(result: DecodeResult): void; reject(error: Error): void }>()
-    const judging = new Map<string, { resolve(judgement: Judgement | null): void; reject(error: Error): void }>()
-    const verifying = new Map<string, { resolve(verification: SpeakerVerification): void; reject(error: Error): void }>()
-    const versioning = new Map<string, (version: string) => void>()
-    const enrolling = new Map<string, (ok: boolean) => void>()
-    const scripting = new Map<string, { resolve(result: ScriptResult): void; onPhrase(count: number, problem?: PhraseProblem): void }>()
-    const speaking = new Map<string, (body: { readiness?: SpeakerReadiness; test?: SpeakerTest; deleted?: boolean }) => void>()
+    const waiters = createWaiters()
     const exitListeners: Array<(code: number) => void> = []
     let started = false
     let nextId = 1
-    const key = (id: number, seq: number): string => `${id}:${seq}`
-
-    const timer = setTimeout(() => {
+    /** The start is decided once: loaded, unavailable, an error, an exit or the timeout. */
+    const settle = (start: HostStart, stop: boolean): void => {
       if (started) return
       started = true
-      void worker.terminate()
-      resolve({ ok: false, reason: 'load_failed' })
-    }, WORKER_LOAD_TIMEOUT_MS)
+      clearTimeout(timer)
+      if (stop) void worker.terminate()
+      resolve(start)
+    }
+    const timer = setTimeout(() => settle({ ok: false, reason: 'load_failed' }, true), WORKER_LOAD_TIMEOUT_MS)
 
     const host: DecoderHost = {
       where: 'worker',
@@ -296,93 +478,7 @@ export function startWorkerHost(root: string, entry: string): Promise<HostStart>
       open(profile) {
         const id = nextId
         nextId += 1
-        let seq = 0
-        /** Round 10 (31.7): one speaker request to the worker and its answer. */
-        const ask = (op: SpeakerOp): Promise<{ readiness?: SpeakerReadiness; test?: SpeakerTest; deleted?: boolean }> => {
-          seq += 1
-          const mine = seq
-          return new Promise((resolveSpoke) => {
-            speaking.set(key(id, mine), resolveSpoke)
-            worker.postMessage({ type: 'speaker', id, seq: mine, op } satisfies ToWorker)
-          })
-        }
-        worker.postMessage((profile === undefined ? { type: 'open', id } : { type: 'open', id, profile }) satisfies ToWorker)
-        return {
-          accept(samples) {
-            seq += 1
-            const mine = seq
-            return new Promise<DecodeResult>((resolveResult, reject) => {
-              pending.set(key(id, mine), { resolve: resolveResult, reject })
-              // The session hands over its copy of the frame, so the buffer moves threads instead of being copied.
-              const buffer = samples.buffer
-              worker.postMessage({ type: 'accept', id, seq: mine, samples } satisfies ToWorker, buffer instanceof ArrayBuffer ? [buffer] : [])
-            })
-          },
-          reset() {
-            worker.postMessage({ type: 'reset', id } satisfies ToWorker)
-          },
-          endpointMode(mode) {
-            worker.postMessage({ type: 'endpoint', id, mode } satisfies ToWorker)
-          },
-          close() {
-            worker.postMessage({ type: 'close', id } satisfies ToWorker)
-          },
-          judge() {
-            seq += 1
-            const mine = seq
-            return new Promise<Judgement | null>((resolveJudgement, reject) => {
-              judging.set(key(id, mine), { resolve: resolveJudgement, reject })
-              worker.postMessage({ type: 'judge', id, seq: mine } satisfies ToWorker)
-            })
-          },
-          verify() {
-            seq += 1
-            const mine = seq
-            return new Promise<SpeakerVerification>((resolveVerification, reject) => {
-              verifying.set(key(id, mine), { resolve: resolveVerification, reject })
-              worker.postMessage({ type: 'verify', id, seq: mine } satisfies ToWorker)
-            })
-          },
-          profileVersion() {
-            seq += 1
-            const mine = seq
-            return new Promise<string>((resolveVersion) => {
-              versioning.set(key(id, mine), resolveVersion)
-              worker.postMessage({ type: 'version', id, seq: mine } satisfies ToWorker)
-            })
-          },
-          enrol(seconds) {
-            seq += 1
-            const mine = seq
-            return new Promise<boolean>((resolveEnrolment) => {
-              enrolling.set(key(id, mine), resolveEnrolment)
-              worker.postMessage({ type: 'enrol', id, seq: mine, seconds } satisfies ToWorker)
-            })
-          },
-          enrolScript(phrases, onPhrase) {
-            seq += 1
-            const mine = seq
-            return new Promise<ScriptResult>((resolveScript) => {
-              scripting.set(key(id, mine), { resolve: resolveScript, onPhrase })
-              worker.postMessage({ type: 'enrolScript', id, seq: mine, phrases } satisfies ToWorker)
-            })
-          },
-          enrolFinish() {
-            worker.postMessage({ type: 'enrolFinish', id } satisfies ToWorker)
-          },
-          capture(text, judgement) {
-            worker.postMessage({ type: 'capture', id, text, judgement } satisfies ToWorker)
-          },
-          readiness() {
-            return ask('readiness').then((body) => body.readiness ?? NO_GATE_READINESS)
-          },
-          test() {
-            return ask('test').then((body) => body.test ?? { result: 'unavailable' })
-          },
-          deleteProfile() {
-            return ask('delete').then((body) => body.deleted === true)
-          },
-        }
+        return workerDecoder(worker, waiters, id, profile)
       },
       onExit(listener) {
         exitListeners.push(listener)
@@ -390,91 +486,24 @@ export function startWorkerHost(root: string, entry: string): Promise<HostStart>
     }
 
     worker.on('message', (message: FromWorker) => {
-      switch (message.type) {
-        case 'loaded':
-          if (started) return
-          started = true
-          clearTimeout(timer)
-          host.ms = message.ms
-          host.speaker = message.speaker
-          host.vad = message.vad
-          resolve({ ok: true, host })
-          return
-        case 'unavailable':
-          if (started) return
-          started = true
-          clearTimeout(timer)
-          void worker.terminate()
-          resolve({ ok: false, reason: message.reason })
-          return
-        case 'result':
-          pending.get(key(message.id, message.seq))?.resolve(message.result)
-          pending.delete(key(message.id, message.seq))
-          return
-        case 'failed':
-          pending.get(key(message.id, message.seq))?.reject(new Error(message.message))
-          pending.delete(key(message.id, message.seq))
-          judging.get(key(message.id, message.seq))?.reject(new Error(message.message))
-          judging.delete(key(message.id, message.seq))
-          verifying.get(key(message.id, message.seq))?.reject(new Error(message.message))
-          verifying.delete(key(message.id, message.seq))
-          return
-        case 'verified':
-          verifying.get(key(message.id, message.seq))?.resolve(message.verification)
-          verifying.delete(key(message.id, message.seq))
-          return
-        case 'versioned':
-          versioning.get(key(message.id, message.seq))?.(message.version)
-          versioning.delete(key(message.id, message.seq))
-          return
-        case 'judged':
-          judging.get(key(message.id, message.seq))?.resolve(message.judgement)
-          judging.delete(key(message.id, message.seq))
-          return
-        case 'enrolled':
-          enrolling.get(key(message.id, message.seq))?.(message.ok)
-          enrolling.delete(key(message.id, message.seq))
-          return
-        case 'enrolPhrase':
-          scripting.get(key(message.id, message.seq))?.onPhrase(message.count, message.problem)
-          return
-        case 'spoke':
-          speaking.get(key(message.id, message.seq))?.(message)
-          speaking.delete(key(message.id, message.seq))
-          return
-        case 'scripted':
-          scripting.get(key(message.id, message.seq))?.resolve(message.result)
-          scripting.delete(key(message.id, message.seq))
-          return
-      }
+      if (message.type === 'loaded') {
+        if (started) return
+        host.ms = message.ms
+        host.speaker = message.speaker
+        host.vad = message.vad
+        settle({ ok: true, host }, false)
+      } else if (message.type === 'unavailable') settle({ ok: false, reason: message.reason }, true)
+      else settleFromWorker(waiters, message)
     })
     worker.on('error', (error: Error) => {
       console.warn(`[asr] decode worker error: ${error.message}`)
-      if (!started) {
-        started = true
-        clearTimeout(timer)
-        resolve({ ok: false, reason: 'load_failed' })
-      }
+      settle({ ok: false, reason: 'load_failed' }, false)
     })
     worker.on('exit', (code: number) => {
       clearTimeout(timer)
-      for (const entry of pending.values()) entry.reject(new Error(`decode worker exited with ${code}`))
-      pending.clear()
-      for (const entry of judging.values()) entry.reject(new Error(`decode worker exited with ${code}`))
-      judging.clear()
-      for (const entry of verifying.values()) entry.reject(new Error(`decode worker exited with ${code}`))
-      verifying.clear()
-      for (const entry of versioning.values()) entry('')
-      versioning.clear()
-      for (const entry of enrolling.values()) entry(false)
-      enrolling.clear()
-      for (const entry of scripting.values()) entry.resolve({ ok: false, phrases: 0, seconds: 0 })
-      scripting.clear()
-      for (const entry of speaking.values()) entry({})
-      speaking.clear()
+      failAll(waiters, code)
       if (!started) {
-        started = true
-        resolve({ ok: false, reason: 'load_failed' })
+        settle({ ok: false, reason: 'load_failed' }, false)
         return
       }
       for (const listener of exitListeners) listener(code)
