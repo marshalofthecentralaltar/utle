@@ -28,11 +28,13 @@ document mode, mail (compose, fields, contacts in Minu andmed), reading aloud, a
 task. Two models through one door (`server/model/`): a quick one for most asks, a careful one for the rest,
 a fallback behind both.
 
-**Proof on this branch (r13-tests on the round 13 main af488c4, 2026-11-04).** `npm run check`: 102 test
-files, 4,459 tests, exit 0 (typecheck, lint, test, shape, cycles, extension build). `npx tsx
-extension/test/run.ts`: 341 PASS, ALL PASS. From the round 13 lane reports on the merged tree:
-`UTLE_REAL=1 voice.ts` every section PASS except "7b. extension: another voice is heard and dropped", which
-fails on the baseline too (section 4); `intent-eval.ts` 112/112 ($0.57 for the run).
+**Proof on this `main` (round 13 final, 2026-11-04; the orchestrator ran these on an idle machine).** `npm run check`:
+102 test files, 4,459 tests, exit 0 in one uninterrupted run (typecheck, lint, test, shape 8 allowed, cycles 0,
+extension build). `npx tsx extension/test/run.ts`: 341 PASS, ALL PASS. `intent-eval.ts`: 115/115 cases,
+112/112 model tasks, p50 1916 ms, $0.57. `UTLE_REAL=1 voice.ts` all sections (1, 2, 4, 5, 6, 7, 7a, 7b, 7c, 8)
+PASS on af488c4, whose product code is byte-identical to this main (the commits after it touch only tests
+and docs), except "7b. extension: another voice is heard and dropped", which fails on the baseline too
+(section 4). The GitHub Actions run for this SHA is owed: the push waits for the `workflow` token scope (section 2).
 
 **What Ralf must do next** (section 2 has the full list): grant the GitHub token the `workflow` scope
 (`gh auth refresh -h github.com -s workflow`), because GitHub refuses the push of `.github/workflows/check.yml`
