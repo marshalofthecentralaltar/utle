@@ -5,7 +5,8 @@
 import type { Lang, Strings } from './strings/types.ts'
 import { ET } from './strings/et.ts'
 import { EN } from './strings/en.ts'
+import { stringsFrom } from './strings/build.ts'
 
 export type { Lang, Strings } from './strings/types.ts'
 
-export const STRINGS: Record<Lang, Strings> = { et: ET, en: EN }
+export const STRINGS: Record<Lang, Strings> = { et: stringsFrom(ET), en: stringsFrom(EN) }

@@ -1,10 +1,9 @@
 // The Estonian lines (src/core/strings.ts assembles both languages).
 
 import type { MediaAction, PressableKey, FormatStyle } from '../../browser/protocol.ts'
-import { dialogButtons } from '../../browser/protocol.ts'
-import { HELP_EXAMPLES, PHRASE_GROUPS } from '../phrases.ts'
-import type { Strings } from './types.ts'
-import { placeOf } from './placeOf.ts'
+import { HELP_EXAMPLES } from '../phrases.ts'
+import type { StringLines } from './build.ts'
+import type { DoingLines } from './doing.ts'
 
 const KEY_ET: Record<PressableKey, string> = {
   Escape: 'Sulgen.',
@@ -48,23 +47,132 @@ const MEDIA_ET: Record<MediaAction, string> = {
   back: 'Tagasi kümme sekundit.',
 }
 
-/** An amount of time as the lines say it: "üks minut", "2 minutit", "90 sekundit" (a seek, 29.1; a timed scroll, 33.4). */
-function amountEt(seconds: number): string {
-  return seconds === 60 ? 'üks minut' : seconds % 60 === 0 ? `${seconds / 60} minutit` : seconds === 1 ? 'üks sekund' : `${seconds} sekundit`
+const DOING_ET: DoingLines = {
+  plain: {
+    ping: 'Kontrollin laiendust.',
+    newTab: 'Avan uue vahelehe.',
+    closeTab: 'Sulgen vahelehe.',
+    reload: 'Laadin lehe uuesti.',
+    showHints: 'Näitan numbreid.',
+    hideHints: 'Peidan numbrid.',
+    insertText: 'Kirjutan sõnumi.',
+    readBox: 'Loen sõnumikasti.',
+    setText: 'Kirjutan.',
+    pressSend: 'Saadan.',
+    readPage: 'Vaatan lehte.',
+    clickItem: 'Vajutan.',
+    focusItem: 'Valin kasti.',
+    hover: 'Näitan valikuid.',
+    contextMenu: 'Avan menüü.',
+    scrollTo: 'Kerin selle juurde.',
+    caret: 'Liigutan kursorit.',
+    select: 'Valin teksti.',
+    typeText: 'Kirjutan siia.',
+    clearField: 'Tühjendan kasti.',
+    savedEntry: '',
+  },
+  tabNext: 'Järgmine vaheleht.',
+  tabPrevious: 'Eelmine vaheleht.',
+  tabIndex: 'Vaheleht {0}.',
+  tabQuery: 'Otsin vahelehte: {0}.',
+  search: 'Otsin: {0}',
+  open: 'Avan: {0}',
+  back: 'Tagasi.',
+  forward: 'Edasi.',
+  scrollStop: 'Kerimine seis.',
+  scrollTimed: 'Kerin aeglaselt {0} {1}. „Stopp“ lõpetab.',
+  up: 'üles',
+  down: 'alla',
+  slowUp: 'Kerin aeglaselt üles.',
+  slowDown: 'Kerin aeglaselt alla.',
+  scroll: { down: 'Kerin alla.', up: 'Kerin üles.', top: 'Lehe algusesse.', bottom: 'Lehe lõppu.' },
+  clickHint: 'Vajutan {0}.',
+  openConversation: 'Avan vestluse: {0}.',
+  siteSearch: 'Otsin siit: {0}',
+  media: MEDIA_ET,
+  seekBack: 'Tagasi {0}.',
+  seekForward: 'Edasi {0}.',
+  amount: { minute: 'üks minut', minutes: '{0} minutit', second: 'üks sekund', seconds: '{0} sekundit' },
+  keys: KEY_ET,
+  armOn: 'Kirjutan siia.',
+  armOff: 'Siia enam ei kirjuta.',
+  barShow: 'Näitan riba.',
+  barHide: 'Peidan riba.',
+  zoomIn: 'Suurendan.',
+  zoomOut: 'Vähendan.',
+  zoomReset: 'Tavaline suurus.',
+  settings: { andmed: 'Avan minu andmed.', welcome: 'Avan alustamise.', voice: 'Avan hääle õpetamise.', other: 'Avan seaded.' },
+  help: 'Avan abi.',
+  helpGroup: 'Avan abi: {0}.',
+  helpName: 'name',
+  format: FORMAT_ET,
+  compose: 'Uus kiri.',
+  composeTo: 'Uus kiri: {0}.',
+  subject: 'Teema: {0}',
+  cc: 'Lisan koopia.',
+  savePlace: 'Salvestan koha „{0}“.',
+  removePlace: 'Eemaldan koha „{0}“.',
+  done: {
+    newTab: 'Uus vaheleht: {0}.',
+    newTabUntitled: 'Uus vaheleht on avatud.',
+    closeTab: 'Vaheleht on suletud.',
+    switchTab: 'Vaheleht: {0}.',
+    goTo: 'Avatud: {0}.',
+    back: 'Tagasi: {0}.',
+    forward: 'Edasi: {0}.',
+    reload: 'Leht on uuesti laaditud.',
+    hints: 'Numbrid on näha ({0}). Ütle number.',
+    hintsUncounted: 'Numbrid on näha. Ütle number.',
+    hideHints: 'Numbrid on peidetud.',
+    clickHint: 'Vajutasin {0}.',
+    clickItem: 'Vajutatud.',
+    picked: 'Kast on valitud. Räägi.',
+    siteSearch: 'Otsisin: {0}',
+    clearField: 'Kast on tühi.',
+  },
+  failed: {
+    noExtension: 'Brauseri laiendus ei vasta. Paigalda Ütle laiendus ja laadi see leht uuesti.',
+    noTarget: 'Ei leidnud brauseriakent. Ava Chrome’is tavaline aken.',
+    notAllowed: 'Seda lehte ei saa Ütle juhtida.',
+    failed: 'See ei õnnestunud.',
+    notFound: 'Seda ei leitud.',
+    plain: {
+      switchTab: 'Sellist vahelehte ei ole.',
+      insertText: 'Sõnumikasti ei leitud.',
+      clickItem: 'Seda ei ole enam lehel. Ütle uuesti.',
+      focusItem: 'Seda ei ole enam lehel. Ütle uuesti.',
+      hover: 'Seda ei ole enam lehel. Ütle uuesti.',
+      contextMenu: 'Seda ei ole enam lehel. Ütle uuesti.',
+      scrollTo: 'Seda ei ole enam lehel. Ütle uuesti.',
+      media: 'Siin ei ole videot.',
+      clearField: 'Ühtegi kasti ei ole valitud. Ütle „näita numbreid“ ja number.',
+      arm: 'Ühtegi kasti ei ole valitud. Ütle „näita numbreid“ ja number.',
+      caret: 'Seda teksti kastis ei ole.',
+      select: 'Seda teksti kastis ei ole.',
+      typeText: 'Ühtegi kasti ei ole valitud, kuhu kirjutada.',
+      // mail (29.3)
+      compose: 'Uut kirja ei saanud avada. Ava Gmail ja ütle uuesti.',
+      composeTo: 'Uut kirja ei saanud avada. Ava Gmail ja ütle uuesti.',
+      mailField: 'Siin ei ole avatud kirja. Ütle „uus meil“.',
+    },
+    clickHint: 'Numbrit {0} ei ole.',
+    openConversation: 'Vestlust „{0}“ ei leitud.',
+    noSearch: 'Sellel lehel ei ole otsingut. Ütle „otsi googlest“.',
+    searchBehind: 'Otsing on lehe akna taga. Vasta enne aknale, siis ütle otsing uuesti.',
+    searchBehindSay: 'Otsing on lehe akna taga. Vasta enne aknale, näiteks {0}, siis ütle otsing uuesti.',
+    dialogButton: '„{0}“',
+    dialogOr: ' või ',
+    dialogLower: true,
+  },
 }
 
-/** Round 8 (29.1): the line for a seek by an amount, "Edasi üks minut.", "Tagasi 90 sekundit.". */
-function seekEt(action: MediaAction, seconds: number): string {
-  return `${action === 'back' ? 'Tagasi' : 'Edasi'} ${amountEt(seconds)}.`
-}
-
-export const ET: Strings = {
+export const ET: StringLines = {
   promptListening: 'Ütle, mida muuta, või lõigu number.',
   promptThinking: 'Hetk.',
   promptConfirming: 'Ütle jah või ei või ainult parandatud sõna.',
   promptAsleep: 'Jätkamiseks ütle „ärka üles“.',
   promptReading: 'Lugemise lõpetamiseks ütle „stopp“.',
-  promptChoosing: (count) => `Ütle number 1 kuni ${count} või ei.`,
+  promptChoosing: { fill: 'Ütle number 1 kuni {0} või ei.' },
   promptDraft: 'Ütle, mida kirjutada. Kui valmis, ütle „saada“.',
   promptConfirmSend: 'Ütle jah või ei.',
   promptSending: 'Saadan.',
@@ -79,15 +187,15 @@ export const ET: Strings = {
   alreadyListening: 'Kuulan juba.',
   helpShown: 'Siin on, mida saad öelda.',
   nothingToUndo: 'Pole midagi tagasi võtta.',
-  undone: (what) => `Tagasi võetud: ${what}`,
+  undone: { fill: 'Tagasi võetud: {0}' },
   lastEdit: 'viimane muudatus',
-  noParagraph: (n) => `Lõiku ${n} ei ole.`,
-  paragraph: (n) => `Lõik ${n}.`,
-  readingParagraph: (n) => `Loen lõiku ${n}.`,
+  noParagraph: { fill: 'Lõiku {0} ei ole.' },
+  paragraph: { fill: 'Lõik {0}.' },
+  readingParagraph: { fill: 'Loen lõiku {0}.' },
   discarded: 'Loobusin. Midagi ei muutunud.',
   dropped: 'Loobusin. Midagi ei muutunud.',
   nothingToChoose: 'Pole midagi valida.',
-  countToChoose: (n) => `Valikuid on ${n}.`,
+  countToChoose: { fill: 'Valikuid on {0}.' },
   didNotFit: 'See ei sobinud dokumenti. Midagi ei muutunud.',
   couldNotTell: 'Ma ei saanud aru, millist kohta mõtled. Ütle teisiti.',
   placeNotFound: 'Ma ei leidnud seda kohta.',
@@ -96,196 +204,20 @@ export const ET: Strings = {
 
   sayWhichToRead: 'Ütle, millist lõiku lugeda.',
   sayWhichToDelete: 'Ütle, millist lõiku kustutada.',
-  noParagraphOf: (n, total) => `Lõiku ${n} ei ole. Dokumendis on ${total} lõiku.`,
-  paragraphDeleted: (n) => `Kustutan lõigu ${n}.`,
+  noParagraphOf: { fill: 'Lõiku {0} ei ole. Dokumendis on {1} lõiku.' },
+  paragraphDeleted: { fill: 'Kustutan lõigu {0}.' },
 
-  // oxlint-disable-next-line max-lines-per-function, complexity -- EDGES removes this
-  browserDoing(command) {
-    switch (command.kind) {
-      case 'ping':
-        return 'Kontrollin laiendust.'
-      case 'newTab':
-        return 'Avan uue vahelehe.'
-      case 'closeTab':
-        return 'Sulgen vahelehe.'
-      case 'switchTab': {
-        const to = command.to
-        if (to === 'next') return 'Järgmine vaheleht.'
-        if (to === 'previous') return 'Eelmine vaheleht.'
-        return 'index' in to ? `Vaheleht ${to.index}.` : `Otsin vahelehte: ${to.query}.`
-      }
-      case 'goTo': {
-        const place = placeOf(command.url)
-        return place.search !== null ? `Otsin: ${place.search}` : `Avan: ${place.host}`
-      }
-      case 'history':
-        return command.direction === 'back' ? 'Tagasi.' : 'Edasi.'
-      case 'reload':
-        return 'Laadin lehe uuesti.'
-      case 'scroll':
-        if (command.mode === 'stop') return 'Kerimine seis.'
-        // Round 10 (33.4): a timed one says how long and the word that stops it, for as long as it runs.
-        if (command.mode === 'slow' && command.seconds !== undefined) return `Kerin aeglaselt ${command.direction === 'up' ? 'üles' : 'alla'} ${amountEt(command.seconds)}. „Stopp“ lõpetab.`
-        if (command.mode === 'slow') return command.direction === 'up' ? 'Kerin aeglaselt üles.' : 'Kerin aeglaselt alla.'
-        return { down: 'Kerin alla.', up: 'Kerin üles.', top: 'Lehe algusesse.', bottom: 'Lehe lõppu.' }[command.direction]
-      case 'showHints':
-        return 'Näitan numbreid.'
-      case 'hideHints':
-        return 'Peidan numbrid.'
-      case 'clickHint':
-        return `Vajutan ${command.number}.`
-      case 'openConversation':
-        return `Avan vestluse: ${command.name}.`
-      case 'insertText':
-        return 'Kirjutan sõnumi.'
-      case 'readBox':
-        return 'Loen sõnumikasti.'
-      case 'setText':
-        return 'Kirjutan.'
-      case 'pressSend':
-        return 'Saadan.'
-      case 'readPage':
-        return 'Vaatan lehte.'
-      case 'clickItem':
-        return 'Vajutan.'
-      case 'focusItem':
-        return 'Valin kasti.'
-      case 'hover':
-        return 'Näitan valikuid.'
-      case 'contextMenu':
-        return 'Avan menüü.'
-      case 'scrollTo':
-        return 'Kerin selle juurde.'
-      case 'siteSearch':
-        return `Otsin siit: ${command.query}`
-      case 'media':
-        return command.seconds === undefined ? MEDIA_ET[command.action] : seekEt(command.action, command.seconds)
-      case 'pressKey':
-        return KEY_ET[command.key]
-      case 'caret':
-        return 'Liigutan kursorit.'
-      case 'select':
-        return 'Valin teksti.'
-      case 'typeText':
-        return 'Kirjutan siia.'
-      case 'clearField':
-        return 'Tühjendan kasti.'
-      case 'arm':
-        return command.on ? 'Kirjutan siia.' : 'Siia enam ei kirjuta.'
-      case 'bar':
-        return command.show ? 'Näitan riba.' : 'Peidan riba.'
-      case 'zoom':
-        return command.direction === 'in' ? 'Suurendan.' : command.direction === 'out' ? 'Vähendan.' : 'Tavaline suurus.'
-      case 'openSettings':
-        return command.section === 'andmed' ? 'Avan minu andmed.' : command.section === 'welcome' ? 'Avan alustamise.' : command.section === 'voice' ? 'Avan hääle õpetamise.' : 'Avan seaded.'
-      case 'openHelp': {
-        const group = PHRASE_GROUPS.find((g) => g.id === command.group)
-        return group ? `Avan abi: ${group.name}.` : 'Avan abi.'
-      }
-      case 'savedEntry':
-        return ''
-      case 'format':
-        return FORMAT_ET[command.style]
-      // ---------- mail (29.3) ----------
-      case 'compose':
-        return command.to ? `Uus kiri: ${command.to}.` : 'Uus kiri.'
-      case 'composeTo':
-        return `Uus kiri: ${command.address}.`
-      case 'mailField':
-        return command.field === 'subject' ? `Teema: ${command.text ?? ''}`.trim() : 'Lisan koopia.'
-      // Round 8 (29.4.3): the engine says these itself, with the address.
-      case 'savePlace':
-        return `Salvestan koha „${command.noun}“.`
-      case 'removePlace':
-        return `Eemaldan koha „${command.noun}“.`
-      // ---------- reading aloud (29.5) ----------
-      case 'read':
-        return command.what === 'continue' ? ET.read.onward : command.what === 'stop' ? ET.read.stopped : ET.read.now
-    }
-  },
-  browserDone(command, title, hints) {
-    switch (command.kind) {
-      case 'newTab':
-        return title ? `Uus vaheleht: ${title}.` : 'Uus vaheleht on avatud.'
-      case 'closeTab':
-        return 'Vaheleht on suletud.'
-      case 'switchTab':
-        return title ? `Vaheleht: ${title}.` : ET.browserDoing(command)
-      case 'goTo':
-        return title ? `Avatud: ${title}.` : ET.browserDoing(command)
-      case 'history':
-        return title ? `${command.direction === 'back' ? 'Tagasi' : 'Edasi'}: ${title}.` : ET.browserDoing(command)
-      case 'reload':
-        return 'Leht on uuesti laaditud.'
-      case 'showHints':
-        return hints === null ? 'Numbrid on näha. Ütle number.' : `Numbrid on näha (${hints}). Ütle number.`
-      case 'hideHints':
-        return 'Numbrid on peidetud.'
-      case 'clickHint':
-        return `Vajutasin ${command.number}.`
-      case 'clickItem':
-        return 'Vajutatud.'
-      case 'focusItem':
-      case 'arm':
-        return command.kind === 'arm' && !command.on ? 'Siia enam ei kirjuta.' : 'Kast on valitud. Räägi.'
-      case 'siteSearch':
-        return `Otsisin: ${command.query}`
-      case 'clearField':
-        return 'Kast on tühi.'
-      default:
-        return ET.browserDoing(command)
-    }
-  },
-  browserFailed(command, code, message) {
-    // ---------- reading aloud (29.5) ----------
-    if (command.kind === 'read' && code === 'not_allowed') return ET.read.noVoice
-    if (command.kind === 'read' && code === 'not_found') return command.what === 'continue' ? ET.read.ended : ET.read.nothing
-    if (command.kind === 'read' && code === 'failed') return ET.read.failed
-    switch (code) {
-      case 'no_extension':
-        return 'Brauseri laiendus ei vasta. Paigalda Ütle laiendus ja laadi see leht uuesti.'
-      case 'no_target':
-        return 'Ei leidnud brauseriakent. Ava Chrome’is tavaline aken.'
-      case 'not_found':
-        if (command.kind === 'clickHint') return `Numbrit ${command.number} ei ole.`
-        if (command.kind === 'switchTab') return 'Sellist vahelehte ei ole.'
-        if (command.kind === 'openConversation') return `Vestlust „${command.name}“ ei leitud.`
-        if (command.kind === 'insertText') return 'Sõnumikasti ei leitud.'
-        if (command.kind === 'clickItem' || command.kind === 'focusItem' || command.kind === 'hover' || command.kind === 'contextMenu' || command.kind === 'scrollTo') return 'Seda ei ole enam lehel. Ütle uuesti.'
-        if (command.kind === 'siteSearch') {
-          // Lane EXIT (finding 5): the field is there, an open dialog (a cookie consent) is in front of it.
-          const buttons = dialogButtons(message)
-          if (buttons) {
-            const say = buttons.slice(0, 2).map((b) => `„${b.toLowerCase()}“`).join(' või ')
-            return say === '' ? 'Otsing on lehe akna taga. Vasta enne aknale, siis ütle otsing uuesti.' : `Otsing on lehe akna taga. Vasta enne aknale, näiteks ${say}, siis ütle otsing uuesti.`
-          }
-          return 'Sellel lehel ei ole otsingut. Ütle „otsi googlest“.'
-        }
-        if (command.kind === 'media') return 'Siin ei ole videot.'
-        if (command.kind === 'clearField' || command.kind === 'arm') return 'Ühtegi kasti ei ole valitud. Ütle „näita numbreid“ ja number.'
-        if (command.kind === 'caret' || command.kind === 'select') return 'Seda teksti kastis ei ole.'
-        if (command.kind === 'typeText') return 'Ühtegi kasti ei ole valitud, kuhu kirjutada.'
-        // mail (29.3)
-        if (command.kind === 'compose' || command.kind === 'composeTo') return 'Uut kirja ei saanud avada. Ava Gmail ja ütle uuesti.'
-        if (command.kind === 'mailField') return 'Siin ei ole avatud kirja. Ütle „uus meil“.'
-        return 'Seda ei leitud.'
-      case 'not_allowed':
-        return 'Seda lehte ei saa Ütle juhtida.'
-      case 'failed':
-        return 'See ei õnnestunud.'
-    }
-  },
-
-  draftStarted: (to) => (to ? `Uus sõnum. Saaja: ${to}.` : 'Uus sõnum. See läheb brauseris avatud sõnumikasti.'),
+  doing: DOING_ET,
+  draftStarted: { fill: 'Uus sõnum. Saaja: {0}.', else: 'Uus sõnum. See läheb brauseris avatud sõnumikasti.' },
   draftAlreadyOpen: 'Üks sõnum on juba pooleli. Ütle „saada“ või „katkesta sõnum“.',
   draftEmpty: 'Sõnum on veel tühi.',
   draftTextSummary: 'Sõnumi tekst.',
   answerFirst: 'Ütle enne jah või ei.',
-  confirmSend: (to, text) => (to ? `Saaja: ${to}. „${text}“ Kas saadan?` : `Avatud sõnumikasti: „${text}“ Kas saadan?`),
+  confirmSend: { fill: 'Saaja: {0}. „{1}“ Kas saadan?', else: 'Avatud sõnumikasti: „{1}“ Kas saadan?' },
   sendYesOrNo: 'Kas saadan? Ütle jah või ei.',
   sendCancelled: 'Ei saatnud. Sõnum on alles.',
-  sent: (to) => (to ? `Saadetud. Saaja: ${to}. Dokument on tagasi.` : 'Saadetud. Dokument on tagasi.'),
-  sendFailed: (reason) => `Ei saatnud. ${reason} Sõnum on alles.`,
+  sent: { fill: 'Saadetud. Saaja: {0}. Dokument on tagasi.', else: 'Saadetud. Dokument on tagasi.' },
+  sendFailed: { fill: 'Ei saatnud. {0} Sõnum on alles.' },
   draftDropped: 'Sõnum on katkestatud. Dokument on tagasi.',
   noDraft: 'Pooleli sõnumit ei ole.',
   browserTimedOut: 'Brauser ei vastanud õigel ajal.',
@@ -299,44 +231,44 @@ export const ET: Strings = {
     nothingToSend: 'Sõnumikast on tühi, pole midagi saata.',
     boxEmpty: 'Sõnumikast on tühi.',
     boxNotFound: 'Sõnumikasti ei leitud.',
-    notInText: (text) => `„${text}“ ei ole tekstis.`,
-    replacing: (from, to) => `„${from}“ asemel „${to}“.`,
+    notInText: { fill: '„{0}“ ei ole tekstis.' },
+    replacing: { fill: '„{0}“ asemel „{1}“.' },
     deletingWord: 'Kustutan viimase sõna.',
     deletingSentence: 'Kustutan viimase lause.',
-    deletingNamed: (word) => `Kustutan sõna „${word}“.`,
+    deletingNamed: { fill: 'Kustutan sõna „{0}“.' },
     clearing: 'Kustutan kõik.',
     newLine: 'Uus rida.',
-    mark: (mark) => ({ '.': 'Punkt.', ',': 'Koma.', '?': 'Küsimärk.', '!': 'Hüüumärk.' })[mark] ?? mark,
+    mark: { fill: '{0}', map: { '.': 'Punkt.', ',': 'Koma.', '?': 'Küsimärk.', '!': 'Hüüumärk.' } },
     undoing: 'Võtan tagasi.',
     written: 'Tehtud.',
-    conversationOpen: (name) => `Vestlus avatud: ${name}.`,
+    conversationOpen: { fill: 'Vestlus avatud: {0}.' },
     sent: 'Saadetud.',
-    notSent: (reason) => `Ei saatnud. ${reason}`,
-    understood: (text) => `Sain aru: „${text}“.`,
+    notSent: { fill: 'Ei saatnud. {0}' },
+    understood: { fill: 'Sain aru: „{0}“.' },
     notUnderstood: 'Ei saanud aru. Ütle teisiti, näiteks „ava youtube“ või „keri alla“, või ütle „abi“.',
     thinking: 'Mõtlen…',
     modelOff: 'Vaba kõne mõistmine on väljas: serveril pole Anthropicu võtit. Käsud töötavad.',
     noPlaceToWrite: 'Siin pole kuhu kirjutada. Ütle „kirjuta siia“ kasti peal, „näita numbreid“ ja number, või ava vestlus.',
     catchingUp: 'Jõuan järele…',
-    lateCommand: (say) => `Hiljem: see oli käsk „${say}“, teksti ei muutnud.`,
+    lateCommand: { fill: 'Hiljem: see oli käsk „{0}“, teksti ei muutnud.' },
     spellDigits: 'Kirjutan numbritena.',
     spellWords: 'Kirjutan tavaliselt.',
-    typedInto: (text) => `Kirjutasin: ${text} (ütle „edasi“, „valmis“ või „vale“)`,
+    typedInto: { fill: 'Kirjutasin: {0} (ütle „edasi“, „valmis“ või „vale“)' },
     thinkingLong: 'Mõtlen pikemalt…',
     tookTooLong: 'Võttis liiga kaua, katkestasin.',
     cancelled: 'Katkestatud.',
     scrollEnded: 'Kerimine lõppes.',
     keptWords: 'Pikk lause jäi kasti, käsku ei täitnud.',
     fieldUnverified: 'Abiline ei vastanud, välja ei kirjutanud.',
-    insertedSaved: (text, name) => `Kirjutasin: ${text} (${name}). Ütle „valmis“, „edasi“ või „vale“.`,
-    insertedContact: (name, address) => `Saaja: ${name} (${address}). Ütle „edasi“ või „vale“.`,
-    contactMail: (name, address) => `Uus kiri: ${name} (${address}).`,
+    insertedSaved: { fill: 'Kirjutasin: {0} ({1}). Ütle „valmis“, „edasi“ või „vale“.' },
+    insertedContact: { fill: 'Saaja: {0} ({1}). Ütle „edasi“ või „vale“.' },
+    contactMail: { fill: 'Uus kiri: {0} ({1}).' },
     wrongCleared: 'Kustutasin. Ütle tähthaaval.',
-    whichSaved: (names) => (names.length <= 2 ? `Kumb: ${names.join(' või ')}?` : `Milline: ${names.slice(0, -1).join(', ')} või ${names.at(-1) ?? ''}?`),
-    whichItem: (names) => `Kumb: ${names.map((name, i) => `${i + 1} ${name}`).join(', ')}?`,
+    whichSaved: { fill: 'Milline: {0}?', few: 'Kumb: {0}?', list: { sep: ', ', last: ' või ' } },
+    whichItem: { fill: 'Kumb: {0}?', list: { sep: ', ', each: '{1} {0}' } },
     beside: 'Uues vahelehes, see leht jääb alles.',
     savedMissing: 'Seda pole enam salvestatud. Ütle „minu andmed“.',
-    savedHint: (names) => ` Või ütle ${names.map((n) => `„${n}“`).join(' või ')}.`,
+    savedHint: { fill: ' Või ütle {0}.', list: { sep: ' või ', each: '„{0}“' } },
     entryGone: 'Minu andmete leht pole ees. Ütle „minu andmed“.',
     documentNoSend: 'Dokumendis ei saadeta.',
     reading: 'Loen ette.',
@@ -354,7 +286,7 @@ export const ET: Strings = {
   ui: {
     language: 'Keel',
     docName: 'protokoll-5-oktoober.docx',
-    draftName: (to) => (to ? `Sõnum: ${to}` : 'Uus sõnum'),
+    draftName: { fill: 'Sõnum: {0}', else: 'Uus sõnum' },
     micTurnOff: 'Lülita mikrofon välja',
     micTurnOn: 'Lülita mikrofon sisse',
     voiceCheck: 'Hääletest',
@@ -395,7 +327,7 @@ export const ET: Strings = {
   },
 
   check: {
-    title: (language) => `Hääletest, ${language}`,
+    title: { fill: 'Hääletest, {0}' },
     intro: 'Loe iga rida valjult ette. Kui rida on kuuldud, süttib järgmine. Tulemus näitab, kui suure osa sõnadest tuvastaja valesti kirja pani.',
     stop: 'Stopp',
     start: 'Alusta',
@@ -405,11 +337,11 @@ export const ET: Strings = {
     copied: 'Kopeeritud',
     listening: 'Kuulan.',
     right: 'õige',
-    wrong: (n) => `${n} viga`,
+    wrong: { fill: '{0} viga' },
     percentWrong: 'protsenti sõnadest valesti',
-    ofWords: (errors, words, finished) => `: ${errors} sõna ${words}-st${finished ? '.' : ' seni.'}`,
-    report: (language, errors, words, percent) => `Ütle hääletest, ${language}: ${errors} sõna ${words}-st valesti (${percent} protsenti).`,
-    reportLine: (n, expected, heard, errors) => `${n}. oodatud „${expected}“, kuuldud „${heard}“, vigu ${errors}`,
+    ofWords: { fill: ': {0} sõna {1}-st.', else: ': {0} sõna {1}-st seni.', when: 2 },
+    report: { fill: 'Ütle hääletest, {0}: {1} sõna {2}-st valesti ({3} protsenti).' },
+    reportLine: { fill: '{0}. oodatud „{1}“, kuuldud „{2}“, vigu {3}' },
     noSpeech: 'Selles brauseris pole kõnetuvastust. Kasuta Chrome’i.',
   },
 
@@ -455,10 +387,10 @@ export const ET: Strings = {
     utleUrl: 'Ütle arenduslehe aadress',
     save: 'Salvesta',
     saved: 'Salvestatud.',
-    notAnAddress: (value) => `See ei ole täielik aadress: ${value}`,
+    notAnAddress: { fill: 'See ei ole täielik aadress: {0}' },
     savedReload: 'Salvestatud. Uus kõnemudeli aadress hakkab kehtima pärast laienduse uuesti laadimist.',
     gazeOff: 'Vaata siia ja räägi',
-    lagLine: (seconds) => `Kõne jääb maha ${seconds} s`,
+    lagLine: { fill: 'Kõne jääb maha {0} s' },
     listenMode: 'Kuulamine',
     listenModeEn: 'Listening',
     listenToggle: 'Lülitiga',
@@ -479,7 +411,7 @@ export const ET: Strings = {
     everyoneEn: 'Listen to everyone',
     voiceNote: '„Kuula ainult mind“ vajab õpitud häält ja häälemudelit arendusserveris (npm run model). Ilma mudelita või õpitud hääleta ei kuuletu ma kellelegi. Valik hakkab kehtima järgmisel sisselülitamisel. Server hoiab hääle kohta ainult arve (hääle kirjeldus, lausete arv, nende pikkus ja valjus, piir ja kontroll-lausete tulemus, kuupäevad), mitte heli ega teksti. „Kustuta mu hääl“ kustutab need.',
     voiceNoteEn: '"Listen only to me" needs the learnt voice and the speaker model on the dev server (npm run model). Without the model or a learnt voice nobody is obeyed. The choice takes effect the next time listening starts. The server keeps only numbers about the voice (its description, how many phrases, their length and loudness, the line and the check phrases’ result, dates), never audio or text. "Delete my voice" deletes them.',
-    enrolStart: (seconds) => `Räägi ${seconds} sekundit tavalisel häälel…`,
+    enrolStart: { fill: 'Räägi {0} sekundit tavalisel häälel…' },
     enrolDone: 'Hääl on õpitud.',
     enrolFailed: 'Hääle õppimine ei õnnestunud.',
     foreign: 'Keegi teine rääkis, jätsin vahele.',
@@ -505,7 +437,7 @@ export const ET: Strings = {
       write_failed: 'Häält ei õnnestunud salvestada. Senine hääl jäi alles.',
       model_unavailable: 'Häälemudel ei tööta (npm run model). Senine hääl jäi alles.',
     },
-    enrolVerified: (phrases, held) => `Hääl on õpitud ${phrases} lausest ja kontrollitud ${held} uuel lausel.`,
+    enrolVerified: { fill: 'Hääl on õpitud {0} lausest ja kontrollitud {1} uuel lausel.' },
     readiness: {
       ready: 'Kuulan ainult sind: hääl on kontrollitud.',
       no_profile: 'Hääl on õpetamata, nii et „Kuula ainult mind“ ei kuuletu kellelegi. Õpeta hääl või vali „Kuula kõiki“.',
@@ -532,11 +464,11 @@ export const ET: Strings = {
     teachFree: 'Õpeta vabalt rääkides',
     teachFreeEn: 'Or speak freely for 8 seconds',
     scriptStart: 'Loe see lause tavalisel häälel. Järgmine tuleb ise.',
-    scriptStep: (at, total) => `${at} / ${total}`,
+    scriptStep: { fill: '{0} / {1}' },
     scriptFinish: 'Valmis',
     scriptFinishEn: 'Done: keep what was read so far',
-    enrolPhrasesDone: (phrases) => `Hääl on õpitud ${phrases} lausest.`,
-    enrolFew: (phrases, enough) => `Hääl on õpitud ainult ${phrases} lausest. Vähemalt ${enough} on kindlam: õpeta uuesti, kui ma sind ära ei tunne.`,
+    enrolPhrasesDone: { fill: 'Hääl on õpitud {0} lausest.' },
+    enrolFew: { fill: 'Hääl on õpitud ainult {0} lausest. Vähemalt {1} on kindlam: õpeta uuesti, kui ma sind ära ei tunne.' },
     // The hosted server (round 6, HOST lane).
     serverTitle: 'Server',
     serverAddress: 'Serveri aadress',
@@ -544,12 +476,10 @@ export const ET: Strings = {
     serverToken: 'Serveri võti',
     serverTest: 'Proovi ühendust',
     serverChecking: 'Proovin…',
-    serverOk: (speech, understanding) => {
-      return `Ühendus töötab: ${speech.local ? 'TalTechi kõnemudel' : 'kõnemudelit pole'}, mõistmine ${understanding ? 'sees' : 'väljas'}.`
-    },
+    serverOk: { fill: 'Ühendus töötab: {0.local?TalTechi kõnemudel|kõnemudelit pole}, mõistmine {1?sees|väljas}.' },
     serverUnreachable: 'Ei saa ühendust.',
     serverWrongToken: 'Vale võti.',
-    serverProfile: (profile) => `Profiil: ${profile.name}, hääl ${profile.enrolled ? 'õpetatud' : 'õpetamata'}.`,
+    serverProfile: { fill: 'Profiil: {0.name}, hääl {0.enrolled?õpetatud|õpetamata}.' },
     badToken: 'Serveri võti on vale.',
     // ---------- the first run (30.1, ONBOARD lane) ----------
     serverDownLocal: 'Kõneserver ei vasta. Palu abilisel see käivitada (npm run dev).',
@@ -559,6 +489,8 @@ export const ET: Strings = {
     connConnecting: 'Ühendan',
     connDown: 'Server ei vasta',
     helpTitle: 'Mida saab öelda',
+    helpHappened: 'Mis juhtus',
+    helpHappenedNote: 'Viimased vead, mille Ütle kinni püüdis, uuemad ees. Need kaovad, kui brauser suletakse.',
     helpHint: 'Vaata rühmale üks sekund, et see avada. Või ütle „näita numbreid“ ja number. „loe ette“ loeb avatud rühma ette.',
     askingFold: 'Riba on peidus, kuni leht küsib.',
   },
@@ -569,31 +501,31 @@ export const ET: Strings = {
     help: 'Salvesta e-post, telefon või isikukood üks kord. Ütle „lisa uus e-post“ või vaata nupule. Pärast ütle vormi väljal „minu e-post“.',
     helpEn: 'Say “add a new email” or rest your eyes on a button. Afterwards say “my email” in a form field.',
     empty: 'Veel pole midagi salvestatud.',
-    sayLine: (phrases) => `Ütle: ${phrases.join(', ')}`,
+    sayLine: { fill: 'Ütle: {0}', list: { sep: ', ' } },
     edit: 'Muuda',
     forget: 'Unusta',
-    forgotten: (name) => `Unustasin: ${name}.`,
-    add: (kind) => `Lisa ${({ email: 'e-post', tel: 'telefon', code: 'isikukood', number: 'number', text: 'muu', contact: 'kontakt' } as const)[kind]}`,
-    kindName: (kind) => ({ email: 'e-post', tel: 'telefon', code: 'isikukood', number: 'number', text: 'muu', contact: 'Kontakt: nimi ja e-posti aadress' } as const)[kind],
-    defaultName: (kind) => ({ email: 'minu e-post', tel: 'minu telefon', code: 'minu isikukood', number: 'minu number', text: 'minu tekst', contact: 'kontakt' } as const)[kind],
+    forgotten: { fill: 'Unustasin: {0}.' },
+    add: { fill: 'Lisa {0}', map: { email: 'e-post', tel: 'telefon', code: 'isikukood', number: 'number', text: 'muu', contact: 'kontakt' } },
+    kindName: { fill: '{0}', map: { email: 'e-post', tel: 'telefon', code: 'isikukood', number: 'number', text: 'muu', contact: 'Kontakt: nimi ja e-posti aadress' } },
+    defaultName: { fill: '{0}', map: { email: 'minu e-post', tel: 'minu telefon', code: 'minu isikukood', number: 'minu number', text: 'minu tekst', contact: 'kontakt' } },
     formTitle: 'Klaviatuuriga (abiline)',
     formName: 'Nimi',
     formKind: 'Liik',
     formValue: 'Väärtus',
     formSave: 'Salvesta',
     formMissing: 'Nimi ja väärtus on vaja.',
-    formSaved: (name) => `Salvestatud: ${name}.`,
+    formSaved: { fill: 'Salvestatud: {0}.' },
     askKind: 'Mida salvestada? Ütle „e-post“, „telefon“, „isikukood“ või „muu“.',
     askName: 'Mis nimega? Ütle näiteks „töö e-post“.',
-    nameTaken: (name) => `„${name}“ on juba olemas. Ütle teine nimi.`,
+    nameTaken: { fill: '„{0}“ on juba olemas. Ütle teine nimi.' },
     stepValue: 'Ütle tähthaaval; „punkt“ on ., „ät“ on @; „valmis“ salvestab.',
     suffixHint: 'Lõpu jaoks ütle „gmail“, „hotmail“ või „mail punkt ee“.',
-    now: (value, suffix) => `Praegu: ${value}${suffix}`,
-    readBack: (spoken, suffix) => `Praegu: ${spoken}${suffix === '' ? '' : `, lõpp ${suffix}`}.`,
+    now: { fill: 'Praegu: {0}{1}' },
+    readBack: { fill: 'Praegu: {0}, lõpp {1}.', else: 'Praegu: {0}.', when: 1 },
     nothingYet: 'Midagi pole veel. Ütle tähthaaval.',
     needAt: 'Aadressis pole @. Ütle „ät“ või „gmail“.',
     needDigit: 'Numbrit pole veel. Ütle numbrid.',
-    savedOk: (name) => `Salvestatud: ${name}. Ütle vormi väljal „${name}“.`,
+    savedOk: { fill: 'Salvestatud: {0}. Ütle vormi väljal „{0}“.' },
     abandoned: 'Katkestatud, midagi ei salvestatud.',
     stepTitle: 'Lisan häälega',
     suffixLabel: 'lõpp',
@@ -602,18 +534,18 @@ export const ET: Strings = {
   },
   // ---------- wake word and places (29.4) ----------
   wake: {
-    prompt: (word) => `Kuulan. Alusta sõnaga „${word}“.`,
-    passive: (word) => `Ootan sõna „${word}“.`,
+    prompt: { fill: 'Kuulan. Alusta sõnaga „{0}“.' },
+    passive: { fill: 'Ootan sõna „{0}“.' },
     active: 'Kuulan sind.',
-    notForMe: (count) => (count === 1 ? '1 lause ei olnud mulle' : `${count} lauset ei olnud mulle`),
+    notForMe: { fill: '{0} lauset ei olnud mulle', one: '1 lause ei olnud mulle' },
     uploadsOff: 'Ütle-sõna töötab ainult selle arvuti kõneserveriga: muidu läheks kogu toa heli välja. Vali seadetes kuulamine „Lülitiga“ või kasuta selle arvuti serverit.',
     listenWake: 'Äratussõnaga',
     listenWakeEn: 'Wake word: always listening, acts on what starts with the word',
     wordLabel: 'Äratussõna · Wake word',
     wordHelp: 'Üks või kaks sõna. Kõik, mis ei alga selle sõnaga, jäetakse vahele.',
     wordSave: 'Salvesta sõna',
-    wordSaved: (word) => `Äratussõna on nüüd „${word}“.`,
-    opening: (label) => `Avan: ${label}.`,
+    wordSaved: { fill: 'Äratussõna on nüüd „{0}“.' },
+    opening: { fill: 'Avan: {0}.' },
     missing: 'Seda kohta pole enam seadetes.',
     placesTitle: 'Minu kohad',
     placesTitleEn: 'My places: a word opens a site',
@@ -622,15 +554,15 @@ export const ET: Strings = {
     placeUrl: 'Aadress (nt postimees.ee)',
     placeAdd: 'Lisa koht',
     placeRemove: 'Eemalda',
-    placeAdded: (noun) => `Koht „${noun}“ salvestatud.`,
-    placeRemoved: (noun) => `Koht „${noun}“ eemaldatud.`,
+    placeAdded: { fill: 'Koht „{0}“ salvestatud.' },
+    placeRemoved: { fill: 'Koht „{0}“ eemaldatud.' },
     placeBad: 'Kirjuta sõna ja aadress (https://… või nimi.ee).',
-    sayLine: (noun) => `Ütle: ava ${noun}`,
-    placeSaved: (noun, host) => `Koht „${noun}“ salvestatud: ${host}`,
+    sayLine: { fill: 'Ütle: ava {0}' },
+    placeSaved: { fill: 'Koht „{0}“ salvestatud: {1}' },
     placeAsk: 'Ütle, mis sõnaga seda kohta kutsuda.',
     placeAskRemove: 'Ütle, mis koht eemaldada.',
     placeNotSaved: 'Seda lehte ei saa kohaks salvestada.',
-    placeNotThere: (noun) => `Kohta „${noun}“ pole.`,
+    placeNotThere: { fill: 'Kohta „{0}“ pole.' },
   },
   // ---------- end of wake word and places ----------
   // ---------- reading aloud (29.5) ----------
@@ -677,7 +609,7 @@ export const ET: Strings = {
     voiceDone: 'Hääl on õpetatud.',
     voiceStart: 'Alusta lugemist',
     voiceFinish: 'Lõpeta nende lausetega',
-    voiceStep: (at, of) => `Lause ${at} / ${of}`,
+    voiceStep: { fill: 'Lause {0} / {1}' },
     testTitle: 'Proovi minu häält',
     testBody: 'Ütle üks uus lause. Ütle ei tee midagi, ainult ütleb, kas tundis su ära.',
     testStart: 'Proovi minu häält',

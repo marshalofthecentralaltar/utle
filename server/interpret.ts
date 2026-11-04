@@ -1,15 +1,4 @@
-/**
- * The error the model routes answer with (/api/intent, /api/addressee): a code and a message the
- * client may show. Round 12 removed /api/interpret, the old editing route this file was named for.
- */
-export type InterpretErrorCode = 'bad_request' | 'upstream_unavailable' | 'upstream_rejected' | 'timeout'
-
-export class InterpretError extends Error {
-  readonly code: InterpretErrorCode
-
-  constructor(code: InterpretErrorCode, message: string) {
-    super(message)
-    this.name = 'InterpretError'
-    this.code = code
-  }
-}
+// Kept only for server/addressee.test.ts and server/intent.test.ts, which import InterpretError from
+// here and stay byte-identical until the TESTS lane rewrites them; product code uses ApiError.
+export { ApiError as InterpretError } from './apiError.ts'
+export type { ApiErrorCode as InterpretErrorCode } from './apiError.ts'

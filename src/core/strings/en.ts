@@ -1,10 +1,9 @@
 // The English lines (src/core/strings.ts assembles both languages).
 
 import type { MediaAction, PressableKey, FormatStyle } from '../../browser/protocol.ts'
-import { dialogButtons } from '../../browser/protocol.ts'
-import { HELP_EXAMPLES_EN, PHRASE_GROUPS } from '../phrases.ts'
-import type { Strings } from './types.ts'
-import { placeOf } from './placeOf.ts'
+import { HELP_EXAMPLES_EN } from '../phrases.ts'
+import type { StringLines } from './build.ts'
+import type { DoingLines } from './doing.ts'
 
 const FORMAT_EN: Record<FormatStyle, string> = {
   bold: 'Bold.',
@@ -47,21 +46,132 @@ const MEDIA_EN: Record<MediaAction, string> = {
   back: 'Back ten seconds.',
 }
 
-function amountEn(seconds: number): string {
-  return seconds === 60 ? 'one minute' : seconds % 60 === 0 ? `${seconds / 60} minutes` : seconds === 1 ? 'one second' : `${seconds} seconds`
+const DOING_EN: DoingLines = {
+  plain: {
+    ping: 'Checking for the extension.',
+    newTab: 'Opening a new tab.',
+    closeTab: 'Closing the tab.',
+    reload: 'Reloading the page.',
+    showHints: 'Showing numbers.',
+    hideHints: 'Hiding the numbers.',
+    insertText: 'Writing the message.',
+    readBox: 'Reading the message box.',
+    setText: 'Writing.',
+    pressSend: 'Sending.',
+    readPage: 'Looking at the page.',
+    clickItem: 'Clicking.',
+    focusItem: 'Picking the field.',
+    hover: 'Showing its options.',
+    contextMenu: 'Opening the menu.',
+    scrollTo: 'Scrolling to it.',
+    caret: 'Moving the caret.',
+    select: 'Selecting text.',
+    typeText: 'Typing here.',
+    clearField: 'Clearing the field.',
+    savedEntry: '',
+  },
+  tabNext: 'Next tab.',
+  tabPrevious: 'Previous tab.',
+  tabIndex: 'Tab {0}.',
+  tabQuery: 'Looking for the tab: {0}.',
+  search: 'Searching: {0}',
+  open: 'Opening {0}',
+  back: 'Back.',
+  forward: 'Forward.',
+  scrollStop: 'Scrolling stopped.',
+  scrollTimed: 'Scrolling slowly {0} for {1}. “Stop” ends it.',
+  up: 'up',
+  down: 'down',
+  slowUp: 'Scrolling slowly up.',
+  slowDown: 'Scrolling slowly down.',
+  scroll: { down: 'Scrolling down.', up: 'Scrolling up.', top: 'To the top of the page.', bottom: 'To the end of the page.' },
+  clickHint: 'Clicking {0}.',
+  openConversation: 'Opening the conversation with {0}.',
+  siteSearch: 'Searching here: {0}',
+  media: MEDIA_EN,
+  seekBack: 'Back {0}.',
+  seekForward: 'Forward {0}.',
+  amount: { minute: 'one minute', minutes: '{0} minutes', second: 'one second', seconds: '{0} seconds' },
+  keys: KEY_EN,
+  armOn: 'Writing here.',
+  armOff: 'Not writing here any more.',
+  barShow: 'Showing the bar.',
+  barHide: 'Hiding the bar.',
+  zoomIn: 'Zooming in.',
+  zoomOut: 'Zooming out.',
+  zoomReset: 'Normal size.',
+  settings: { andmed: 'Opening my details.', welcome: 'Opening the setup guide.', voice: 'Opening voice training.', other: 'Opening the settings.' },
+  help: 'Opening help.',
+  helpGroup: 'Opening help: {0}.',
+  helpName: 'nameEn',
+  format: FORMAT_EN,
+  compose: 'New mail.',
+  composeTo: 'New mail: {0}.',
+  subject: 'Subject: {0}',
+  cc: 'Adding a Cc.',
+  savePlace: 'Saving the place "{0}".',
+  removePlace: 'Removing the place "{0}".',
+  done: {
+    newTab: 'New tab: {0}.',
+    newTabUntitled: 'New tab open.',
+    closeTab: 'Tab closed.',
+    switchTab: 'Tab: {0}.',
+    goTo: 'Opened: {0}.',
+    back: 'Back: {0}.',
+    forward: 'Forward: {0}.',
+    reload: 'Page reloaded.',
+    hints: '{0} numbers are showing. Say one.',
+    hintsUncounted: 'Numbers are showing. Say one.',
+    hideHints: 'Numbers hidden.',
+    clickHint: 'Clicked {0}.',
+    clickItem: 'Clicked.',
+    picked: 'Field picked. Speak.',
+    siteSearch: 'Searched: {0}',
+    clearField: 'The field is empty.',
+  },
+  failed: {
+    noExtension: 'The browser extension is not answering. Install the Ütle extension and reload this page.',
+    noTarget: 'No browser window found. Open an ordinary Chrome window.',
+    notAllowed: 'Ütle cannot control this page.',
+    failed: 'That did not work.',
+    notFound: 'That was not found.',
+    plain: {
+      switchTab: 'There is no such tab.',
+      insertText: 'No message box was found.',
+      clickItem: 'That is no longer on the page. Say it again.',
+      focusItem: 'That is no longer on the page. Say it again.',
+      hover: 'That is no longer on the page. Say it again.',
+      contextMenu: 'That is no longer on the page. Say it again.',
+      scrollTo: 'That is no longer on the page. Say it again.',
+      media: 'There is no video here.',
+      clearField: 'No field is picked. Say "show numbers" and a number.',
+      arm: 'No field is picked. Say "show numbers" and a number.',
+      caret: 'That text is not in the field.',
+      select: 'That text is not in the field.',
+      typeText: 'No field is picked to write in.',
+      // mail (29.3)
+      compose: 'Could not open a new mail. Open Gmail and say it again.',
+      composeTo: 'Could not open a new mail. Open Gmail and say it again.',
+      mailField: 'There is no open mail here. Say "new email".',
+    },
+    clickHint: 'There is no number {0}.',
+    openConversation: 'No conversation with {0} was found.',
+    noSearch: 'This page has no search. Say "search google for".',
+    searchBehind: 'The search is behind a window on the page. Answer it first, then say the search again.',
+    searchBehindSay: 'The search is behind a window on the page. Answer it first, for example {0}, then say the search again.',
+    dialogButton: '“{0}”',
+    dialogOr: ' or ',
+    dialogLower: false,
+  },
 }
 
-function seekEn(action: MediaAction, seconds: number): string {
-  return `${action === 'back' ? 'Back' : 'Forward'} ${amountEn(seconds)}.`
-}
-
-export const EN: Strings = {
+export const EN: StringLines = {
   promptListening: 'Say what to change, or a paragraph number.',
   promptThinking: 'Working on it.',
   promptConfirming: 'Say yes or no, or only the word to change.',
   promptAsleep: 'Say wake up to continue.',
   promptReading: 'Say stop to end the reading.',
-  promptChoosing: (count) => `Say a number from 1 to ${count}, or no.`,
+  promptChoosing: { fill: 'Say a number from 1 to {0}, or no.' },
   promptDraft: 'Say what to write. Say send when it is ready.',
   promptConfirmSend: 'Say yes or no.',
   promptSending: 'Sending.',
@@ -76,15 +186,15 @@ export const EN: Strings = {
   alreadyListening: 'Already listening.',
   helpShown: 'Here is what you can say.',
   nothingToUndo: 'Nothing to undo.',
-  undone: (what) => `Undone: ${what}`,
+  undone: { fill: 'Undone: {0}' },
   lastEdit: 'the last edit',
-  noParagraph: (n) => `There is no paragraph ${n}.`,
-  paragraph: (n) => `Paragraph ${n}.`,
-  readingParagraph: (n) => `Reading paragraph ${n}.`,
+  noParagraph: { fill: 'There is no paragraph {0}.' },
+  paragraph: { fill: 'Paragraph {0}.' },
+  readingParagraph: { fill: 'Reading paragraph {0}.' },
   discarded: 'Discarded. Nothing changed.',
   dropped: 'Dropped. Nothing changed.',
   nothingToChoose: 'Nothing to choose.',
-  countToChoose: (n) => `There are ${n} to choose from.`,
+  countToChoose: { fill: 'There are {0} to choose from.' },
   didNotFit: 'That did not fit the document. Nothing changed.',
   couldNotTell: 'I could not tell which part you meant. Say it another way.',
   placeNotFound: 'I could not find that place.',
@@ -93,194 +203,20 @@ export const EN: Strings = {
 
   sayWhichToRead: 'Say which paragraph to read.',
   sayWhichToDelete: 'Say which paragraph to delete.',
-  noParagraphOf: (n, total) => `There is no paragraph ${n}. The document has ${total}.`,
-  paragraphDeleted: (n) => `Paragraph ${n} deleted.`,
+  noParagraphOf: { fill: 'There is no paragraph {0}. The document has {1}.' },
+  paragraphDeleted: { fill: 'Paragraph {0} deleted.' },
 
-  // oxlint-disable-next-line max-lines-per-function, complexity -- EDGES removes this
-  browserDoing(command) {
-    switch (command.kind) {
-      case 'ping':
-        return 'Checking for the extension.'
-      case 'newTab':
-        return 'Opening a new tab.'
-      case 'closeTab':
-        return 'Closing the tab.'
-      case 'switchTab': {
-        const to = command.to
-        if (to === 'next') return 'Next tab.'
-        if (to === 'previous') return 'Previous tab.'
-        return 'index' in to ? `Tab ${to.index}.` : `Looking for the tab: ${to.query}.`
-      }
-      case 'goTo': {
-        const place = placeOf(command.url)
-        return place.search !== null ? `Searching: ${place.search}` : `Opening ${place.host}`
-      }
-      case 'history':
-        return command.direction === 'back' ? 'Back.' : 'Forward.'
-      case 'reload':
-        return 'Reloading the page.'
-      case 'scroll':
-        if (command.mode === 'stop') return 'Scrolling stopped.'
-        if (command.mode === 'slow' && command.seconds !== undefined) return `Scrolling slowly ${command.direction === 'up' ? 'up' : 'down'} for ${amountEn(command.seconds)}. “Stop” ends it.`
-        if (command.mode === 'slow') return command.direction === 'up' ? 'Scrolling slowly up.' : 'Scrolling slowly down.'
-        return { down: 'Scrolling down.', up: 'Scrolling up.', top: 'To the top of the page.', bottom: 'To the end of the page.' }[command.direction]
-      case 'showHints':
-        return 'Showing numbers.'
-      case 'hideHints':
-        return 'Hiding the numbers.'
-      case 'clickHint':
-        return `Clicking ${command.number}.`
-      case 'openConversation':
-        return `Opening the conversation with ${command.name}.`
-      case 'insertText':
-        return 'Writing the message.'
-      case 'readBox':
-        return 'Reading the message box.'
-      case 'setText':
-        return 'Writing.'
-      case 'pressSend':
-        return 'Sending.'
-      case 'readPage':
-        return 'Looking at the page.'
-      case 'clickItem':
-        return 'Clicking.'
-      case 'focusItem':
-        return 'Picking the field.'
-      case 'hover':
-        return 'Showing its options.'
-      case 'contextMenu':
-        return 'Opening the menu.'
-      case 'scrollTo':
-        return 'Scrolling to it.'
-      case 'siteSearch':
-        return `Searching here: ${command.query}`
-      case 'media':
-        return command.seconds === undefined ? MEDIA_EN[command.action] : seekEn(command.action, command.seconds)
-      case 'pressKey':
-        return KEY_EN[command.key]
-      case 'caret':
-        return 'Moving the caret.'
-      case 'select':
-        return 'Selecting text.'
-      case 'typeText':
-        return 'Typing here.'
-      case 'clearField':
-        return 'Clearing the field.'
-      case 'arm':
-        return command.on ? 'Writing here.' : 'Not writing here any more.'
-      case 'bar':
-        return command.show ? 'Showing the bar.' : 'Hiding the bar.'
-      case 'zoom':
-        return command.direction === 'in' ? 'Zooming in.' : command.direction === 'out' ? 'Zooming out.' : 'Normal size.'
-      case 'openSettings':
-        return command.section === 'andmed' ? 'Opening my details.' : command.section === 'welcome' ? 'Opening the setup guide.' : command.section === 'voice' ? 'Opening voice training.' : 'Opening the settings.'
-      case 'openHelp': {
-        const group = PHRASE_GROUPS.find((g) => g.id === command.group)
-        return group ? `Opening help: ${group.nameEn}.` : 'Opening help.'
-      }
-      case 'savedEntry':
-        return ''
-      case 'format':
-        return FORMAT_EN[command.style]
-      // ---------- mail (29.3) ----------
-      case 'compose':
-        return command.to ? `New mail: ${command.to}.` : 'New mail.'
-      case 'composeTo':
-        return `New mail: ${command.address}.`
-      case 'mailField':
-        return command.field === 'subject' ? `Subject: ${command.text ?? ''}`.trim() : 'Adding a Cc.'
-      // Round 8 (29.4.3): the engine says these itself, with the address.
-      case 'savePlace':
-        return `Saving the place "${command.noun}".`
-      case 'removePlace':
-        return `Removing the place "${command.noun}".`
-      // ---------- reading aloud (29.5) ----------
-      case 'read':
-        return command.what === 'continue' ? EN.read.onward : command.what === 'stop' ? EN.read.stopped : EN.read.now
-    }
-  },
-  browserDone(command, title, hints) {
-    switch (command.kind) {
-      case 'newTab':
-        return title ? `New tab: ${title}.` : 'New tab open.'
-      case 'closeTab':
-        return 'Tab closed.'
-      case 'switchTab':
-        return title ? `Tab: ${title}.` : EN.browserDoing(command)
-      case 'goTo':
-        return title ? `Opened: ${title}.` : EN.browserDoing(command)
-      case 'history':
-        return title ? `${command.direction === 'back' ? 'Back' : 'Forward'}: ${title}.` : EN.browserDoing(command)
-      case 'reload':
-        return 'Page reloaded.'
-      case 'showHints':
-        return hints === null ? 'Numbers are showing. Say one.' : `${hints} numbers are showing. Say one.`
-      case 'hideHints':
-        return 'Numbers hidden.'
-      case 'clickHint':
-        return `Clicked ${command.number}.`
-      case 'clickItem':
-        return 'Clicked.'
-      case 'focusItem':
-      case 'arm':
-        return command.kind === 'arm' && !command.on ? 'Not writing here any more.' : 'Field picked. Speak.'
-      case 'siteSearch':
-        return `Searched: ${command.query}`
-      case 'clearField':
-        return 'The field is empty.'
-      default:
-        return EN.browserDoing(command)
-    }
-  },
-  browserFailed(command, code, message) {
-    // ---------- reading aloud (29.5) ----------
-    if (command.kind === 'read' && code === 'not_allowed') return EN.read.noVoice
-    if (command.kind === 'read' && code === 'not_found') return command.what === 'continue' ? EN.read.ended : EN.read.nothing
-    if (command.kind === 'read' && code === 'failed') return EN.read.failed
-    switch (code) {
-      case 'no_extension':
-        return 'The browser extension is not answering. Install the Ütle extension and reload this page.'
-      case 'no_target':
-        return 'No browser window found. Open an ordinary Chrome window.'
-      case 'not_found':
-        if (command.kind === 'clickHint') return `There is no number ${command.number}.`
-        if (command.kind === 'switchTab') return 'There is no such tab.'
-        if (command.kind === 'openConversation') return `No conversation with ${command.name} was found.`
-        if (command.kind === 'insertText') return 'No message box was found.'
-        if (command.kind === 'clickItem' || command.kind === 'focusItem' || command.kind === 'hover' || command.kind === 'contextMenu' || command.kind === 'scrollTo') return 'That is no longer on the page. Say it again.'
-        if (command.kind === 'siteSearch') {
-          const buttons = dialogButtons(message)
-          if (buttons) {
-            const say = buttons.slice(0, 2).map((b) => `“${b}”`).join(' or ')
-            return say === '' ? 'The search is behind a window on the page. Answer it first, then say the search again.' : `The search is behind a window on the page. Answer it first, for example ${say}, then say the search again.`
-          }
-          return 'This page has no search. Say "search google for".'
-        }
-        if (command.kind === 'media') return 'There is no video here.'
-        if (command.kind === 'clearField' || command.kind === 'arm') return 'No field is picked. Say "show numbers" and a number.'
-        if (command.kind === 'caret' || command.kind === 'select') return 'That text is not in the field.'
-        if (command.kind === 'typeText') return 'No field is picked to write in.'
-        // mail (29.3)
-        if (command.kind === 'compose' || command.kind === 'composeTo') return 'Could not open a new mail. Open Gmail and say it again.'
-        if (command.kind === 'mailField') return 'There is no open mail here. Say "new email".'
-        return 'That was not found.'
-      case 'not_allowed':
-        return 'Ütle cannot control this page.'
-      case 'failed':
-        return 'That did not work.'
-    }
-  },
-
-  draftStarted: (to) => (to ? `New message to ${to}.` : 'New message. It goes into the message box open in the browser.'),
+  doing: DOING_EN,
+  draftStarted: { fill: 'New message to {0}.', else: 'New message. It goes into the message box open in the browser.' },
   draftAlreadyOpen: 'A message is already open. Say send, or cancel the message.',
   draftEmpty: 'The message is still empty.',
   draftTextSummary: 'The message text.',
   answerFirst: 'Say yes or no first.',
-  confirmSend: (to, text) => (to ? `To ${to}: "${text}" Send it?` : `Into the open message box: "${text}" Send it?`),
+  confirmSend: { fill: 'To {0}: "{1}" Send it?', else: 'Into the open message box: "{1}" Send it?' },
   sendYesOrNo: 'Send it? Say yes or no.',
   sendCancelled: 'Not sent. The message is still here.',
-  sent: (to) => (to ? `Sent to ${to}. The document is back.` : 'Sent. The document is back.'),
-  sendFailed: (reason) => `Not sent. ${reason} The message is still here.`,
+  sent: { fill: 'Sent to {0}. The document is back.', else: 'Sent. The document is back.' },
+  sendFailed: { fill: 'Not sent. {0} The message is still here.' },
   draftDropped: 'Message cancelled. The document is back.',
   noDraft: 'There is no message open.',
   browserTimedOut: 'The browser did not answer in time.',
@@ -294,44 +230,44 @@ export const EN: Strings = {
     nothingToSend: 'The message box is empty, there is nothing to send.',
     boxEmpty: 'The message box is empty.',
     boxNotFound: 'No message box was found.',
-    notInText: (text) => `"${text}" is not in the text.`,
-    replacing: (from, to) => `"${to}" instead of "${from}".`,
+    notInText: { fill: '"{0}" is not in the text.' },
+    replacing: { fill: '"{1}" instead of "{0}".' },
     deletingWord: 'Deleting the last word.',
     deletingSentence: 'Deleting the last sentence.',
-    deletingNamed: (word) => `Deleting the word "${word}".`,
+    deletingNamed: { fill: 'Deleting the word "{0}".' },
     clearing: 'Deleting everything.',
     newLine: 'New line.',
-    mark: (mark) => ({ '.': 'Full stop.', ',': 'Comma.', '?': 'Question mark.', '!': 'Exclamation mark.' })[mark] ?? mark,
+    mark: { fill: '{0}', map: { '.': 'Full stop.', ',': 'Comma.', '?': 'Question mark.', '!': 'Exclamation mark.' } },
     undoing: 'Undoing.',
     written: 'Done.',
-    conversationOpen: (name) => `Conversation open: ${name}.`,
+    conversationOpen: { fill: 'Conversation open: {0}.' },
     sent: 'Sent.',
-    notSent: (reason) => `Not sent. ${reason}`,
-    understood: (text) => `Understood: "${text}".`,
+    notSent: { fill: 'Not sent. {0}' },
+    understood: { fill: 'Understood: "{0}".' },
     notUnderstood: 'I did not understand. Say it another way, for example "open youtube" or "scroll down", or say "help".',
     thinking: 'Thinking…',
     modelOff: 'Free-form understanding is off: the server has no Anthropic key. Commands still work.',
     noPlaceToWrite: 'There is nowhere to write here. Say "write here" on a field, "show numbers" and a number, or open a conversation.',
     catchingUp: 'Catching up…',
-    lateCommand: (say) => `Later: "${say}" was a command, text left as is.`,
+    lateCommand: { fill: 'Later: "{0}" was a command, text left as is.' },
     spellDigits: 'Writing as digits.',
     spellWords: 'Writing as words.',
-    typedInto: (text) => `Typed: ${text} (say "next", "done" or "wrong")`,
+    typedInto: { fill: 'Typed: {0} (say "next", "done" or "wrong")' },
     thinkingLong: 'Thinking it through…',
     tookTooLong: 'It took too long, I stopped it.',
     cancelled: 'Cancelled.',
     scrollEnded: 'Scrolling ended.',
     keptWords: 'The long sentence stays in the box; no command was run.',
     fieldUnverified: 'The assistant did not answer; nothing was typed into the field.',
-    insertedSaved: (text, name) => `Typed: ${text} (${name}). Say "done", "next" or "wrong".`,
-    insertedContact: (name, address) => `To: ${name} (${address}). Say "next" or "wrong".`,
-    contactMail: (name, address) => `New mail: ${name} (${address}).`,
+    insertedSaved: { fill: 'Typed: {0} ({1}). Say "done", "next" or "wrong".' },
+    insertedContact: { fill: 'To: {0} ({1}). Say "next" or "wrong".' },
+    contactMail: { fill: 'New mail: {0} ({1}).' },
     wrongCleared: 'Deleted. Spell it letter by letter.',
-    whichSaved: (names) => (names.length <= 2 ? `Which one: ${names.join(' or ')}?` : `Which one: ${names.slice(0, -1).join(', ')} or ${names.at(-1) ?? ''}?`),
-    whichItem: (names) => `Which one: ${names.map((name, i) => `${i + 1} ${name}`).join(', ')}?`,
+    whichSaved: { fill: 'Which one: {0}?', list: { sep: ', ', last: ' or ' } },
+    whichItem: { fill: 'Which one: {0}?', list: { sep: ', ', each: '{1} {0}' } },
     beside: 'In a new tab; this page stays.',
     savedMissing: 'That is no longer saved. Say "my details".',
-    savedHint: (names) => ` Or say ${names.map((n) => `"${n}"`).join(' or ')}.`,
+    savedHint: { fill: ' Or say {0}.', list: { sep: ' or ', each: '"{0}"' } },
     entryGone: 'The My details page is not in front. Say "my details".',
     documentNoSend: 'Nothing is sent from a document.',
     reading: 'Reading it out.',
@@ -349,7 +285,7 @@ export const EN: Strings = {
   ui: {
     language: 'Language',
     docName: 'minutes-5-october.docx',
-    draftName: (to) => (to ? `Message to ${to}` : 'New message'),
+    draftName: { fill: 'Message to {0}', else: 'New message' },
     micTurnOff: 'Turn the microphone off',
     micTurnOn: 'Turn the microphone on',
     voiceCheck: 'Voice check',
@@ -390,7 +326,7 @@ export const EN: Strings = {
   },
 
   check: {
-    title: (language) => `Voice check, ${language}`,
+    title: { fill: 'Voice check, {0}' },
     intro: 'Read each line aloud. The next line lights up when one has been heard. The score is the share of words the recogniser got wrong.',
     stop: 'Stop',
     start: 'Start',
@@ -400,11 +336,11 @@ export const EN: Strings = {
     copied: 'Copied',
     listening: 'Listening.',
     right: 'right',
-    wrong: (n) => `${n} wrong`,
+    wrong: { fill: '{0} wrong' },
     percentWrong: 'percent of words wrong',
-    ofWords: (errors, words, finished) => `: ${errors} of ${words}${finished ? '.' : ' so far.'}`,
-    report: (language, errors, words, percent) => `Ütle voice check, ${language}: ${errors} of ${words} words wrong (${percent} percent).`,
-    reportLine: (n, expected, heard, errors) => `${n}. expected "${expected}" heard "${heard}" errors ${errors}`,
+    ofWords: { fill: ': {0} of {1}.', else: ': {0} of {1} so far.', when: 2 },
+    report: { fill: 'Ütle voice check, {0}: {1} of {2} words wrong ({3} percent).' },
+    reportLine: { fill: '{0}. expected "{1}" heard "{2}" errors {3}' },
     noSpeech: 'This browser has no speech recognition. Use Chrome.',
   },
 
@@ -449,10 +385,10 @@ export const EN: Strings = {
     utleUrl: 'Address of the Ütle development page',
     save: 'Save',
     saved: 'Saved.',
-    notAnAddress: (value) => `Not a full address: ${value}`,
+    notAnAddress: { fill: 'Not a full address: {0}' },
     savedReload: 'Saved. Reload the extension for a new speech address to take effect.',
     gazeOff: 'Look here and speak',
-    lagLine: (seconds) => `Speech is ${seconds} s behind`,
+    lagLine: { fill: 'Speech is {0} s behind' },
     listenMode: 'Listening',
     listenModeEn: '',
     listenToggle: 'Toggle',
@@ -473,7 +409,7 @@ export const EN: Strings = {
     everyoneEn: '',
     voiceNote: '"Listen only to me" needs the learnt voice and the speaker model on the dev server (npm run model). Without the model or a learnt voice nobody is obeyed. The choice takes effect the next time listening starts. The server keeps only numbers about the voice (its description, how many phrases, their length and loudness, the line and the check phrases’ result, dates), never audio or text. "Delete my voice" deletes them.',
     voiceNoteEn: '',
-    enrolStart: (seconds) => `Speak for ${seconds} seconds in your usual voice…`,
+    enrolStart: { fill: 'Speak for {0} seconds in your usual voice…' },
     enrolDone: 'Your voice is learnt.',
     enrolFailed: 'Learning your voice did not work.',
     foreign: 'Someone else spoke; skipped it.',
@@ -499,7 +435,7 @@ export const EN: Strings = {
       write_failed: 'The voice could not be saved. The voice you had is kept.',
       model_unavailable: 'The speaker model is not running (npm run model). The voice you had is kept.',
     },
-    enrolVerified: (phrases, held) => `Your voice is learnt from ${phrases} sentences and checked on ${held} new ones.`,
+    enrolVerified: { fill: 'Your voice is learnt from {0} sentences and checked on {1} new ones.' },
     readiness: {
       ready: 'Listening only to you: the voice is checked.',
       no_profile: 'No voice is learnt, so "Listen only to me" obeys no one. Teach your voice or choose "Listen to everyone".',
@@ -526,11 +462,11 @@ export const EN: Strings = {
     teachFree: 'Teach it by speaking freely',
     teachFreeEn: 'Speak for 8 seconds',
     scriptStart: 'Read this sentence in your usual voice. The next one comes by itself.',
-    scriptStep: (at, total) => `${at} / ${total}`,
+    scriptStep: { fill: '{0} / {1}' },
     scriptFinish: 'Done',
     scriptFinishEn: '',
-    enrolPhrasesDone: (phrases) => `Your voice is learnt from ${phrases} sentences.`,
-    enrolFew: (phrases, enough) => `Your voice is learnt from only ${phrases} sentences. ${enough} or more is surer: teach it again if it does not know you.`,
+    enrolPhrasesDone: { fill: 'Your voice is learnt from {0} sentences.' },
+    enrolFew: { fill: 'Your voice is learnt from only {0} sentences. {1} or more is surer: teach it again if it does not know you.' },
     // The hosted server (round 6, HOST lane).
     serverTitle: 'Server',
     serverAddress: 'Server address',
@@ -538,12 +474,10 @@ export const EN: Strings = {
     serverToken: 'Server token',
     serverTest: 'Test the connection',
     serverChecking: 'Testing…',
-    serverOk: (speech, understanding) => {
-      return `Connected: ${speech.local ? "TalTech's speech model" : 'no speech model'}, understanding ${understanding ? 'on' : 'off'}.`
-    },
+    serverOk: { fill: "Connected: {0.local?TalTech's speech model|no speech model}, understanding {1?on|off}." },
     serverUnreachable: 'Cannot connect.',
     serverWrongToken: 'Wrong token.',
-    serverProfile: (profile) => `Profile: ${profile.name}, voice ${profile.enrolled ? 'learnt' : 'not learnt yet'}.`,
+    serverProfile: { fill: 'Profile: {0.name}, voice {0.enrolled?learnt|not learnt yet}.' },
     badToken: 'The server token is wrong.',
     // ---------- the first run (30.1, ONBOARD lane) ----------
     serverDownLocal: 'The speech server is not answering. Ask your helper to start it (npm run dev).',
@@ -553,6 +487,8 @@ export const EN: Strings = {
     connConnecting: 'Connecting',
     connDown: 'The server is not answering',
     helpTitle: 'What you can say',
+    helpHappened: 'What happened',
+    helpHappenedNote: 'The last errors Ütle caught, newest first. They are gone when the browser closes.',
     helpHint: 'Rest your eyes on a group for one second to open it. Or say “show numbers” and a number. “read aloud” reads the open group.',
     askingFold: 'The bar is hidden while the page is asking.',
   },
@@ -563,31 +499,31 @@ export const EN: Strings = {
     help: 'Save an e-mail, a phone number or an ID code once. Say “add a new email” or rest your eyes on a button. Afterwards say “my email” in a form field.',
     helpEn: '',
     empty: 'Nothing is saved yet.',
-    sayLine: (phrases) => `Say: ${phrases.join(', ')}`,
+    sayLine: { fill: 'Say: {0}', list: { sep: ', ' } },
     edit: 'Change',
     forget: 'Forget',
-    forgotten: (name) => `Forgot: ${name}.`,
-    add: (kind) => `Add ${({ email: 'e-mail', tel: 'phone', code: 'ID code', number: 'number', text: 'other', contact: 'contact' } as const)[kind]}`,
-    kindName: (kind) => ({ email: 'e-mail', tel: 'phone', code: 'ID code', number: 'number', text: 'other', contact: 'Contact: a name and an e-mail address' } as const)[kind],
-    defaultName: (kind) => ({ email: 'minu e-post', tel: 'minu telefon', code: 'minu isikukood', number: 'minu number', text: 'minu tekst', contact: 'kontakt' } as const)[kind],
+    forgotten: { fill: 'Forgot: {0}.' },
+    add: { fill: 'Add {0}', map: { email: 'e-mail', tel: 'phone', code: 'ID code', number: 'number', text: 'other', contact: 'contact' } },
+    kindName: { fill: '{0}', map: { email: 'e-mail', tel: 'phone', code: 'ID code', number: 'number', text: 'other', contact: 'Contact: a name and an e-mail address' } },
+    defaultName: { fill: '{0}', map: { email: 'minu e-post', tel: 'minu telefon', code: 'minu isikukood', number: 'minu number', text: 'minu tekst', contact: 'kontakt' } },
     formTitle: 'By keyboard (a helper)',
     formName: 'Name',
     formKind: 'Kind',
     formValue: 'Value',
     formSave: 'Save',
     formMissing: 'A name and a value are needed.',
-    formSaved: (name) => `Saved: ${name}.`,
+    formSaved: { fill: 'Saved: {0}.' },
     askKind: 'What to save? Say "email", "phone", "ID code" or "other".',
     askName: 'Under what name? Say for example "work email".',
-    nameTaken: (name) => `"${name}" exists already. Say another name.`,
+    nameTaken: { fill: '"{0}" exists already. Say another name.' },
     stepValue: 'Spell it letter by letter; "dot" is ., "at" is @; "done" saves.',
     suffixHint: 'For the ending say "gmail", "hotmail" or "mail dot ee".',
-    now: (value, suffix) => `Now: ${value}${suffix}`,
-    readBack: (spoken, suffix) => `Now: ${spoken}${suffix === '' ? '' : `, ending ${suffix}`}.`,
+    now: { fill: 'Now: {0}{1}' },
+    readBack: { fill: 'Now: {0}, ending {1}.', else: 'Now: {0}.', when: 1 },
     nothingYet: 'Nothing yet. Spell it letter by letter.',
     needAt: 'The address has no @. Say "at" or "gmail".',
     needDigit: 'No digits yet. Say the numbers.',
-    savedOk: (name) => `Saved: ${name}. Say "${name}" in a form field.`,
+    savedOk: { fill: 'Saved: {0}. Say "{0}" in a form field.' },
     abandoned: 'Cancelled, nothing was saved.',
     stepTitle: 'Adding by voice',
     suffixLabel: 'ending',
@@ -596,18 +532,18 @@ export const EN: Strings = {
   },
   // ---------- wake word and places (29.4) ----------
   wake: {
-    prompt: (word) => `Listening. Start with "${word}".`,
-    passive: (word) => `Waiting for "${word}".`,
+    prompt: { fill: 'Listening. Start with "{0}".' },
+    passive: { fill: 'Waiting for "{0}".' },
     active: 'Listening to you.',
-    notForMe: (count) => (count === 1 ? '1 sentence was not for me' : `${count} sentences were not for me`),
+    notForMe: { fill: '{0} sentences were not for me', one: '1 sentence was not for me' },
     uploadsOff: 'The wake word works only with the speech server on this computer: otherwise all the sound in the room would leave it. Choose the toggle in the settings, or use this computer’s server.',
     listenWake: 'Wake word',
     listenWakeEn: 'Always listening, acts on what starts with the word',
     wordLabel: 'Wake word',
     wordHelp: 'One or two words. Anything that does not start with it is skipped.',
     wordSave: 'Save the word',
-    wordSaved: (word) => `The wake word is now "${word}".`,
-    opening: (label) => `Opening ${label}.`,
+    wordSaved: { fill: 'The wake word is now "{0}".' },
+    opening: { fill: 'Opening {0}.' },
     missing: 'That place is no longer in the settings.',
     placesTitle: 'My places',
     placesTitleEn: 'A word opens a site',
@@ -616,15 +552,15 @@ export const EN: Strings = {
     placeUrl: 'Address (e.g. postimees.ee)',
     placeAdd: 'Add the place',
     placeRemove: 'Remove',
-    placeAdded: (noun) => `Place "${noun}" saved.`,
-    placeRemoved: (noun) => `Place "${noun}" removed.`,
+    placeAdded: { fill: 'Place "{0}" saved.' },
+    placeRemoved: { fill: 'Place "{0}" removed.' },
     placeBad: 'Type a word and an address (https://… or name.ee).',
-    sayLine: (noun) => `Say: open ${noun}`,
-    placeSaved: (noun, host) => `Place "${noun}" saved: ${host}`,
+    sayLine: { fill: 'Say: open {0}' },
+    placeSaved: { fill: 'Place "{0}" saved: {1}' },
     placeAsk: 'Say what word to call this place.',
     placeAskRemove: 'Say which place to remove.',
     placeNotSaved: 'This page cannot be saved as a place.',
-    placeNotThere: (noun) => `There is no place "${noun}".`,
+    placeNotThere: { fill: 'There is no place "{0}".' },
   },
   // ---------- end of wake word and places ----------
   // ---------- reading aloud (29.5) ----------
@@ -671,7 +607,7 @@ export const EN: Strings = {
     voiceDone: 'The voice is learnt.',
     voiceStart: 'Start reading',
     voiceFinish: 'Finish with these sentences',
-    voiceStep: (at, of) => `Sentence ${at} / ${of}`,
+    voiceStep: { fill: 'Sentence {0} / {1}' },
     testTitle: 'Check my voice',
     testBody: 'Say one new sentence. Ütle does nothing with it, it only says whether it knew you.',
     testStart: 'Check my voice',

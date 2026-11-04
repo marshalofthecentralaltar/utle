@@ -14,7 +14,7 @@ import type { PageCommand } from './page.ts'
 // ---------- reading aloud (29.5) ----------
 import type { ReadBarAnswer, RunAnswer } from './messages.ts'
 import { SITES, siteOf } from './sites.ts'
-import type { SiteName, SiteSettings } from './sites.ts'
+import type { SiteSettings } from './sites.ts'
 // mail (29.3)
 import { isEmailAddress } from '../../src/core/contacts.ts'
 import { GMAIL_HOME, composeUrl } from '../../src/core/mail.ts'
@@ -22,8 +22,11 @@ import { isMailPage } from './sites.ts'
 // ---------- wake word and places (29.4) ----------
 import { PLACES_KEY, placeNoun, placeRowsFrom, placeRowsWith } from '../../src/core/places.ts'
 import { WAKE_WORD_KEY, wakeWordFrom } from '../../src/core/wake.ts'
-// Round 9 (30.5.4): the offscreen engine's spend records, kept in chrome.storage.local (utle-spend).
+// Round 9 (30.5.4): the offscreen engine's spend records, kept in the local area (utle-spend).
+// Round 13 (EDGES): storage through settings.ts; caught failures go to report.ts.
 import { listenForSpend } from './spendStore.ts'
+import { onChange, openSessionToPages, read, readAll, write } from './settings.ts'
+import { report } from './report.ts'
 listenForSpend()
 // ---------- end of wake word and places ----------
 
@@ -39,29 +42,25 @@ type Tab = chrome.tabs.Tab
 
 // ---------- settings ----------
 
-async function stored(key: string): Promise<unknown> {
-  const all = await chrome.storage.local.get(key)
-  return all[key]
-}
-
 async function utleOrigin(): Promise<string> {
-  const value = await stored('utleUrl')
+  const value = await read('utleUrl')
   try {
     return new URL(typeof value === 'string' && value !== '' ? value : DEFAULT_UTLE_URL).origin
-  } catch {
+  } catch (error) {
+    void report('utleOrigin: the page address in the settings is not an address; the default is used', error)
     return new URL(DEFAULT_UTLE_URL).origin
   }
 }
 
 /** The server's address and token from the settings page (27.3). */
 async function connection(): Promise<Connection> {
-  return connectionFrom(await chrome.storage.local.get([...CONNECTION_KEYS]))
+  return connectionFrom(await readAll(CONNECTION_KEYS))
 }
 
 async function siteSettings(): Promise<SiteSettings> {
-  const { siteOverrides, messagingHome } = await chrome.storage.local.get(['siteOverrides', 'messagingHome'])
+  const { siteOverrides, messagingHome } = await readAll(['siteOverrides', 'messagingHome'])
   return {
-    siteOverrides: siteOverrides && typeof siteOverrides === 'object' ? (siteOverrides as Record<string, SiteName>) : {},
+    siteOverrides: siteOverrides && typeof siteOverrides === 'object' ? siteOverrides : {},
     messagingHome: typeof messagingHome === 'string' && messagingHome !== '' ? messagingHome : null,
   }
 }
@@ -83,8 +82,8 @@ function tabInfo(tab: Tab): { title: string; url: string } {
 // Most recently focused ordinary windows, newest first. Kept in session storage because the
 // service worker sleeps and loses its memory.
 async function recentWindows(): Promise<number[]> {
-  const { recentWindows: list } = await chrome.storage.session.get('recentWindows')
-  return Array.isArray(list) ? (list as number[]) : []
+  const list = await read('recentWindows')
+  return Array.isArray(list) ? list : []
 }
 
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
@@ -94,9 +93,10 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
     if (win.type !== 'normal') return
     const list = (await recentWindows()).filter((id) => id !== windowId)
     list.unshift(windowId)
-    await chrome.storage.session.set({ recentWindows: list.slice(0, 20) })
-  } catch {
-    // the window closed while we looked
+    await write({ recentWindows: list.slice(0, 20) })
+  } catch (error) {
+    // Usually the window closed while we looked; reported so a storage failure is seen too.
+    void report('onFocusChanged: the focused window was not remembered', error)
   }
 })
 
@@ -191,7 +191,8 @@ async function answerUnlessLoading(tabId: number, answer: Promise<PageAnswer>): 
 async function freshTab(tabId: number): Promise<BrowserResult> {
   try {
     return ok({ tab: tabInfo(await chrome.tabs.get(tabId)) })
-  } catch {
+  } catch (error) {
+    void report('freshTab: the tab closed before it could be described', error)
     return ok()
   }
 }
@@ -202,7 +203,8 @@ async function waitForComplete(tabId: number): Promise<void> {
     try {
       const t = await chrome.tabs.get(tabId)
       if (t.status === 'complete' && t.url) return
-    } catch {
+    } catch (error) {
+      void report('waitForComplete: the tab closed while it loaded', error)
       return
     }
     await sleep(100)
@@ -226,7 +228,8 @@ function webAddress(url: string): boolean {
   try {
     const u = new URL(url)
     return u.protocol === 'http:' || u.protocol === 'https:'
-  } catch {
+  } catch (error) {
+    void report(`webAddress: not an address, so it is not opened or saved: ${url.slice(0, 80)}`, error)
     return false
   }
 }
@@ -400,7 +403,8 @@ async function execute(command: BrowserCommand, senderWindowId: number | undefin
       try {
         const [now] = await chrome.tabs.query({ windowId, active: true })
         return now ? ok({ tab: tabInfo(now) }) : ok()
-      } catch {
+      } catch (error) {
+        void report('closeTab: the tab was closed, but the one now in front was not found', error)
         return ok()
       }
     }
@@ -502,7 +506,7 @@ async function execute(command: BrowserCommand, senderWindowId: number | undefin
 
 /** Gmail's address, or the mailHome setting (the browser suite points it at the stand-in, 29.3.4). */
 async function mailHome(): Promise<string> {
-  const value = await stored('mailHome')
+  const value = await read('mailHome')
   return typeof value === 'string' && value !== '' ? value : GMAIL_HOME
 }
 
@@ -605,14 +609,14 @@ async function openConversation(tab: Tab, command: BrowserCommand): Promise<Brow
 // ---------- the strip's state ----------
 
 // The strips read the state from session storage, which content scripts may not read by default.
-void chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' })
+void openSessionToPages()
 
 let stateWrite: Promise<void> = Promise.resolve()
 
 function patchState(patch: Partial<StripState>): Promise<void> {
   stateWrite = stateWrite.then(async () => {
-    const now = (await chrome.storage.session.get(STATE_KEY))[STATE_KEY] as StripState | undefined
-    await chrome.storage.session.set({ [STATE_KEY]: { ...INITIAL_STATE, ...now, ...patch } })
+    const now = await read(STATE_KEY)
+    await write({ [STATE_KEY]: { ...INITIAL_STATE, ...now, ...patch } })
   })
   return stateWrite.catch(() => undefined)
 }
@@ -627,7 +631,7 @@ let creating: Promise<void> | null = null
  * his choice is `onlyOwnerWanted`.
  */
 async function onlyOwner(): Promise<boolean> {
-  return (await stored('onlyOwner')) === true
+  return (await read('onlyOwner')) === true
 }
 
 /**
@@ -640,12 +644,12 @@ async function onlyOwner(): Promise<boolean> {
 async function followReadiness(value: unknown): Promise<void> {
   const readiness = readinessFrom(value)
   if (readiness === undefined) return
-  const now = await chrome.storage.local.get(['onlyOwner', 'onlyOwnerWanted'])
+  const now = await readAll(['onlyOwner', 'onlyOwnerWanted'])
   const patch = guardPatch(now, readiness)
   if (patch === null) return
-  await chrome.storage.local.set({ ...patch })
+  await write({ ...patch })
   if ((now.onlyOwner === true) === patch.onlyOwner) return
-  const state = (await chrome.storage.session.get(STATE_KEY))[STATE_KEY] as StripState | undefined
+  const state = await read(STATE_KEY)
   if (!patch.onlyOwner) await patchState({ line: STRINGS.et.strip.guardWaiting })
   if (state?.listening === true) await toOffscreen('start')
 }
@@ -653,13 +657,13 @@ async function followReadiness(value: unknown): Promise<void> {
 // ---------- wake word and places (29.4) ----------
 /** Round 8 (29.4.1): `&wake=<word>` while listenMode is wake, else ''. A changed word makes a new document. */
 async function wakeParam(): Promise<string> {
-  const { listenMode, [WAKE_WORD_KEY]: word } = await chrome.storage.local.get(['listenMode', WAKE_WORD_KEY])
+  const { listenMode, [WAKE_WORD_KEY]: word } = await readAll(['listenMode', WAKE_WORD_KEY])
   return listenMode === 'wake' ? `&wake=${encodeURIComponent(wakeWordFrom(word))}` : ''
 }
 
 /** Round 8 (29.4.1): in wake mode listening starts by itself: at browser start, and when the mode or the word is set. */
 async function startIfWake(): Promise<void> {
-  if ((await stored('listenMode')) === 'wake') {
+  if ((await read('listenMode')) === 'wake') {
     await toOffscreen('start')
     return
   }
@@ -670,8 +674,7 @@ async function startIfWake(): Promise<void> {
 chrome.runtime.onStartup.addListener(() => {
   void startIfWake()
 })
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local') return
+onChange(['listenMode', WAKE_WORD_KEY, PLACES_KEY], (changes) => {
   if (changes.listenMode !== undefined || changes[WAKE_WORD_KEY] !== undefined) void startIfWake()
   // Round 8 (29.4.2): a change to his places reaches the engine at once, when it runs.
   const places = changes[PLACES_KEY]
@@ -691,8 +694,8 @@ async function placeByVoice(tab: Tab, command: Extract<BrowserCommand, { kind: '
   if (noun === '') return fail('not_allowed', 'A place needs a word.')
   const url = command.kind === 'savePlace' ? (tab.url ?? '') : ''
   if (command.kind === 'savePlace' && !webAddress(url)) return fail('not_allowed', `Only web addresses can be saved: ${url}`)
-  const rows = placeRowsFrom((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY])
-  await chrome.storage.local.set({ [PLACES_KEY]: placeRowsWith(rows, { noun, url }) })
+  const rows = placeRowsFrom(await read(PLACES_KEY))
+  await write({ [PLACES_KEY]: placeRowsWith(rows, { noun, url }) })
   return ok({ tab: tabInfo(tab) })
 }
 
@@ -723,8 +726,8 @@ async function ensureOffscreen(): Promise<void> {
       reasons: [chrome.offscreen.Reason.USER_MEDIA],
       justification: 'Ütle listens to the microphone for the whole browser.',
     })
-    const count = (await chrome.storage.session.get(OFFSCREEN_CREATED_KEY))[OFFSCREEN_CREATED_KEY]
-    await chrome.storage.session.set({ [OFFSCREEN_CREATED_KEY]: (typeof count === 'number' ? count : 0) + 1 })
+    const count = await read(OFFSCREEN_CREATED_KEY)
+    await write({ [OFFSCREEN_CREATED_KEY]: (typeof count === 'number' ? count : 0) + 1 })
     // A new engine is not listening, whatever an earlier one said.
     await patchState({ listening: false, resting: false, heard: '' })
   })()
@@ -755,17 +758,17 @@ async function openPermissionPage(): Promise<void> {
 }
 
 // Round 6 (26.1): a change to his saved values reaches the engine at once, when it runs.
-chrome.storage.onChanged.addListener((changes, area) => {
+onChange([SAVED_KEY], (changes) => {
   const change = changes[SAVED_KEY]
-  if (area !== 'local' || change === undefined) return
+  if (change === undefined) return
   const message: ToOffscreen = { target: 'offscreen', type: 'saved', items: savedFrom(change.newValue) }
   chrome.runtime.sendMessage(message).catch(() => undefined)
 })
 
 // ---------- reading aloud (29.5): "Loe riba ette" follows the settings page ----------
-chrome.storage.onChanged.addListener((changes, area) => {
+onChange(['readBar'], (changes) => {
   const change = changes.readBar
-  if (area !== 'local' || change === undefined) return
+  if (change === undefined) return
   const message: ToOffscreen = { target: 'offscreen', type: 'readBar', on: change.newValue === true }
   chrome.runtime.sendMessage(message).catch(() => undefined)
 })
@@ -813,9 +816,7 @@ async function checkServer(): Promise<void> {
 chrome.runtime.onStartup.addListener(() => {
   void checkServer()
 })
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && CONNECTION_KEYS.some((key) => changes[key] !== undefined)) void checkServer()
-})
+onChange(CONNECTION_KEYS, () => void checkServer())
 
 chrome.runtime.onInstalled.addListener((details) => {
   // Round 9 (30.1): the welcome page instead of the bare microphone page; the microphone is its step 1.
@@ -877,40 +878,40 @@ chrome.runtime.onMessage.addListener((message: ToBackground, sender, sendRespons
       void sendOffscreen({ target: 'offscreen', type: 'voiceStatus' })
       return false
     case 'utle-mic-blocked':
-      void chrome.storage.session.set({ wantListening: true }).then(openPermissionPage)
+      void write({ wantListening: true }).then(openPermissionPage)
       return false
     case 'utle-mic-granted':
-      void chrome.storage.session.get('wantListening').then(async ({ wantListening }) => {
+      void read('wantListening').then(async (wantListening) => {
         if (wantListening !== true) return
-        await chrome.storage.session.set({ wantListening: false })
+        await write({ wantListening: false })
         await toOffscreen('start')
       })
       return false
     case 'utle-saved': {
       // Round 6 (26.1): the offscreen engine cannot read storage; it asks once at start.
-      void Promise.all([chrome.storage.local.get(SAVED_KEY), chrome.storage.session.get(ENTRY_KEY)]).then(
-        ([local, session]) => sendResponse({ items: savedFrom(local[SAVED_KEY]), entry: session[ENTRY_KEY] === true }),
+      void readAll([SAVED_KEY, ENTRY_KEY]).then(
+        (stored) => sendResponse({ items: savedFrom(stored[SAVED_KEY]), entry: stored[ENTRY_KEY] === true }),
         () => sendResponse({ items: [], entry: false }),
       )
       return true
     }
     case 'utle-places': {
       // Round 8 (29.4.2): the offscreen engine cannot read storage; it asks once at start.
-      void chrome.storage.local.get(PLACES_KEY).then(
-        (local) => sendResponse({ rows: placeRowsFrom(local[PLACES_KEY]) }),
+      void read(PLACES_KEY).then(
+        (rows) => sendResponse({ rows: placeRowsFrom(rows) }),
         () => sendResponse({ rows: [] }),
       )
       return true
     }
     case 'utle-entry':
       // Round 6 (26.5): kept for an offscreen document made later, and told to the one running now (never created for it).
-      void chrome.storage.session.set({ [ENTRY_KEY]: message.on })
+      void write({ [ENTRY_KEY]: message.on })
       chrome.runtime.sendMessage({ target: 'offscreen', type: 'entry', on: message.on } satisfies ToOffscreen).catch(() => undefined)
       return false
     // ---------- reading aloud (29.5) ----------
     case 'utle-read-bar':
       if (sender.tab) return false
-      stored('readBar').then(
+      read('readBar').then(
         (on) => sendResponse({ on: on === true } satisfies ReadBarAnswer),
         () => sendResponse({ on: false } satisfies ReadBarAnswer),
       )

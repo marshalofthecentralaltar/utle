@@ -1,6 +1,6 @@
 import { AddresseeRequestSchema, verdictFrom } from '../src/core/addressee.ts'
 import type { AddresseeAnswer, AddresseeRequest, AddresseeVerdict } from '../src/core/addressee.ts'
-import { InterpretError } from './interpret.ts'
+import { ApiError } from './apiError.ts'
 import { ModelError } from './model/types.ts'
 import type { Model, ModelAsk, ModelReplyNeutral, ModelTool } from './model/types.ts'
 
@@ -61,12 +61,12 @@ function verdictOf(reply: ModelReplyNeutral): AddresseeVerdict | null {
   return verdictFrom((call.input as Record<string, unknown>).verdict)
 }
 
-function toError(error: unknown): InterpretError {
-  if (!(error instanceof ModelError)) return new InterpretError('upstream_unavailable', 'The assistant is unreachable.')
-  if (error.kind === 'timeout') return new InterpretError('timeout', error.message)
-  if (error.kind === 'no_key') return new InterpretError('upstream_rejected', 'no_key')
-  if (error.kind === 'rejected') return new InterpretError('upstream_rejected', error.message)
-  return new InterpretError('upstream_unavailable', error.message)
+function toError(error: unknown): ApiError {
+  if (!(error instanceof ModelError)) return new ApiError('upstream_unavailable', 'The assistant is unreachable.')
+  if (error.kind === 'timeout') return new ApiError('timeout', error.message)
+  if (error.kind === 'no_key') return new ApiError('upstream_rejected', 'no_key')
+  if (error.kind === 'rejected') return new ApiError('upstream_rejected', error.message)
+  return new ApiError('upstream_unavailable', error.message)
 }
 
 /**
@@ -75,7 +75,7 @@ function toError(error: unknown): InterpretError {
  */
 export async function addresseeAnswer(input: unknown, deps: { model: Model }): Promise<AddresseeAnswer> {
   const parsed = AddresseeRequestSchema.safeParse(input)
-  if (!parsed.success || parsed.data.utterance.trim() === '') throw new InterpretError('bad_request', 'The request is malformed.')
+  if (!parsed.success || parsed.data.utterance.trim() === '') throw new ApiError('bad_request', 'The request is malformed.')
   const started = Date.now()
   let reply: ModelReplyNeutral
   try {
@@ -88,6 +88,6 @@ export async function addresseeAnswer(input: unknown, deps: { model: Model }): P
   const verdict = verdictOf(reply)
   const { usage } = reply
   console.info(`[addressee] verdict=${verdict ?? 'bad'} at=${started} ms=${Date.now() - started} in=${usage.input + usage.cacheWrite} out=${usage.output} provider=${reply.provider}`)
-  if (verdict === null) throw new InterpretError('upstream_unavailable', 'The assistant gave no verdict.')
+  if (verdict === null) throw new ApiError('upstream_unavailable', 'The assistant gave no verdict.')
   return { verdict, usage: { ...usage, provider: reply.provider, model: reply.model } }
 }

@@ -2,8 +2,8 @@
 // across the bottom of the viewport in a closed shadow root: the microphone target, the words
 // heard, one line of what was done, and two small controls (hide, settings). Folded ("peida
 // riba") it is a round microphone pill in the bottom-right corner. It renders the state the
-// service worker keeps in chrome.storage.session, so every tab's strip shows the same thing, and
-// reads its own look (height, microphone side) from chrome.storage.local, set on the options page.
+// service worker keeps in the session area (settings.ts), so every tab's strip shows the same thing,
+// and reads its own look (height, microphone side) from the local area, set on the options page.
 
 import { STRINGS } from '../../src/core/strings.ts'
 import { createDwell } from './dwell.ts'
@@ -13,6 +13,7 @@ import { bottomBox, watchTrustedClicks } from './box.ts'
 import { INITIAL_STATE, STATE_KEY } from './messages.ts'
 import type { StripMeasure, StripState, ToBackground, ToStrip } from './messages.ts'
 import { SITES, siteOf } from './sites.ts'
+import { onChange, read as readSetting, readAll } from './settings.ts'
 import type { SiteName } from './sites.ts'
 
 /** The default bar height; the options page offers BAR_HEIGHTS. */
@@ -21,7 +22,7 @@ export const BAR_HEIGHTS = [96, 128, 192] as const
 export type BarHeight = (typeof BAR_HEIGHTS)[number]
 export type MicSide = 'left' | 'right'
 
-/** What the options page stores in chrome.storage.local (M7, ui lane). */
+/** What the options page stores in the local area (M7, ui lane). */
 /**
  * toggle: a click or dwell turns listening on and off. gaze: it listens while the pointer rests on the target (round 3).
  * wake (round 8, 29.4.1): it listens all the time and acts on what starts with the wake word; the button still turns it off.
@@ -44,7 +45,7 @@ export interface StripSettings {
 export const DEFAULT_SETTINGS: StripSettings = { barHeight: STRIP_HEIGHT, micSide: 'left', barHiddenDefault: false, listenMode: 'toggle', gazeTarget: 'mic', onlyOwner: false, readBar: false }
 export const SETTING_KEYS = ['barHeight', 'micSide', 'barHiddenDefault', 'listenMode', 'gazeTarget', 'onlyOwner', 'readBar'] as const
 
-/** Reads the strip's settings out of a chrome.storage.local answer, defaults for anything missing. */
+/** Reads the strip's settings out of a settings.ts readAll answer, defaults for anything missing. */
 export function settingsFrom(stored: Record<string, unknown>): StripSettings {
   const h = stored.barHeight
   const barHeight = BAR_HEIGHTS.find((x) => x === h) ?? DEFAULT_SETTINGS.barHeight
@@ -587,9 +588,8 @@ export function mountStrip(): void {
   pillMic.addEventListener('pointerleave', () => long.leave())
 
   const read = (): void => {
-    chrome.storage.session.get(STATE_KEY).then(
-      (stored) => {
-        const value = stored[STATE_KEY] as StripState | undefined
+    readSetting(STATE_KEY).then(
+      (value) => {
         if (value) {
           state = { ...INITIAL_STATE, ...value }
           render()
@@ -601,9 +601,9 @@ export function mountStrip(): void {
       () => undefined,
     )
   }
-  chrome.storage.local.get(['siteOverrides', 'messagingHome', ...SETTING_KEYS]).then(
+  readAll(['siteOverrides', 'messagingHome', ...SETTING_KEYS]).then(
     (stored) => {
-      const overrides = stored.siteOverrides && typeof stored.siteOverrides === 'object' ? (stored.siteOverrides as Record<string, SiteName>) : {}
+      const overrides = stored.siteOverrides && typeof stored.siteOverrides === 'object' ? stored.siteOverrides : {}
       const home = typeof stored.messagingHome === 'string' ? stored.messagingHome : null
       site = siteOf(location.href, { siteOverrides: overrides, messagingHome: home })
       settingsNow = settingsFrom(stored)
@@ -613,13 +613,13 @@ export function mountStrip(): void {
     },
     () => read(),
   )
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'session' && changes[STATE_KEY]) {
-      const value = changes[STATE_KEY].newValue as StripState | undefined
+  onChange([STATE_KEY, ...SETTING_KEYS], (changes) => {
+    if (changes[STATE_KEY]) {
+      const value = changes[STATE_KEY].newValue
       state = { ...INITIAL_STATE, ...value }
       render()
     }
-    if (area === 'local' && SETTING_KEYS.some((key) => changes[key])) {
+    if (SETTING_KEYS.some((key) => changes[key])) {
       const next: Record<string, unknown> = { ...settingsNow }
       for (const key of SETTING_KEYS) if (changes[key]) next[key] = changes[key].newValue
       settingsNow = settingsFrom(next)

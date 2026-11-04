@@ -1642,6 +1642,21 @@ async function main(): Promise<void> {
         await send({ kind: 'hideHints' })
         await help?.close()
 
+        // Round 13 (EDGES, report.ts): "Mis juhtus" lists the failures the service worker caught, newest first, hidden while there are none.
+        await sw.evaluate(() => chrome.storage.session.remove('utleReports'))
+        r = await send(fromWords('abi'))
+        help = await helpPage('')
+        await help?.waitForSelector('#happenedTitle', { state: 'attached', timeout: 5000 }).catch(() => undefined)
+        await help?.waitForTimeout(300)
+        const empty = await help?.evaluate(() => ({ hidden: document.getElementById('happened')?.hidden ?? false, rows: document.querySelectorAll('#happenedList li').length, title: document.getElementById('happenedTitle')?.textContent ?? '' }))
+        line('openHelp', 'help.html: "Mis juhtus" is hidden while nothing was caught', r !== 'timeout' && r.ok && empty?.hidden === true && empty.rows === 0 && empty.title === 'Mis juhtus', JSON.stringify(empty))
+        // A real failure through a real command: goTo with an address that is not one; background.ts's webAddress catches it and reports it.
+        const bad = await send({ kind: 'goTo', url: 'http://[not-an-address' })
+        await help?.waitForFunction(() => document.querySelectorAll('#happenedList li').length > 0, undefined, { timeout: 5000 }).catch(() => undefined)
+        const caught = await help?.evaluate(() => ({ hidden: document.getElementById('happened')?.hidden ?? true, first: document.querySelector('#happenedList li')?.textContent ?? '' }))
+        line('goTo', 'help.html: a goTo to a non-address is reported and "Mis juhtus" shows it first, while the page is open', bad !== 'timeout' && !bad.ok && bad.code === 'not_allowed' && caught?.hidden === false && (caught.first.includes('webAddress: not an address') && caught.first.includes('Invalid URL')), `${describe(bad)} ${JSON.stringify(caught)}`)
+        await help?.close()
+
         // Numbers on the settings page (G7): "näita numbreid" labels the choices; "kolm" presses the third, Suur (192).
         r = await send(fromWords('ava seaded'))
         const optionsBase = await sw.evaluate(() => chrome.runtime.getURL('options.html'))

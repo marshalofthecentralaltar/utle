@@ -1,5 +1,5 @@
 import type { BrowserCommand, BrowserFailure } from '../../browser/protocol.ts'
-import type { SavedKind } from '../saved.ts'
+import type { SavedKind } from '../savedKind.ts'
 
 /**
  * Every line a person can read in Ütle, in one table keyed by language, so a native speaker
@@ -378,6 +378,9 @@ export interface Strings {
     /** Round 9 (30.2.3): the help page. */
     helpTitle: string
     helpHint: string
+    /** Round 13 (report.ts): the help page's list of caught failures, and the line under its heading. */
+    helpHappened: string
+    helpHappenedNote: string
     /** 30.1: the pill's title while the strip is folded because the page asks something. */
     askingFold: string
   }

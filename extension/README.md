@@ -203,6 +203,10 @@ Chrome Web Store developer dashboard. Raise `version` in `extension/manifest.jso
 2. On `chrome://extensions`, press the reload arrow on the Ütle card.
 3. Reload the tabs that were already open (or open them again), so they get the new strip.
 
+## Settings and failures in the code (round 13)
+
+`src/settings.ts` is the only file that touches `chrome.storage`: every key the extension keeps is named there with its area (local or session), the type it holds and, where every reader agrees, its fallback; the rest of the code calls `read`, `readAll`, `write`, `writeKey`, `remove` and `onChange`. `src/report.ts` is the failure channel: a caught error the extension goes on without calls `report(where, error)`, which keeps the last 50 in the session area (memory only, gone when the browser closes). The help page lists them under "Mis juhtus" (What happened), newest first, and hides the section while there are none.
+
 ## Grant the microphone (once, done by a helper)
 
 1. Step 1 of the welcome page asks as soon as it opens: press **Allow** in Chrome's question.

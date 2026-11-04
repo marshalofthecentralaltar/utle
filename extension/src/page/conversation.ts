@@ -5,8 +5,8 @@ import { isTextField, visible } from '../box.ts'
 import type { PageResult } from './common.ts'
 import { fail } from './common.ts'
 import { pick } from './items.ts'
-import { selectAllIn, typeAtSelection, waitFor } from './messageBox.ts'
-import { activate } from './read.ts'
+import { selectAllIn, typeAtSelection, waitFor } from './typing.ts'
+import { activate } from './pointer.ts'
 
 /** openConversation keeps looking this long for the name (lists render after load). */
 const FIND_TIMEOUT_MS = 4000

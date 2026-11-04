@@ -34,6 +34,10 @@
       .said .forms { display: block; font-size: 32px; font-weight: 700; line-height: 1.25; }
       .said .does { display: block; margin-top: 4px; font-size: 24px; }
       .phrase .en { margin-top: 4px; font-size: 20px; }
+      #happened { margin-top: 32px; padding: 20px 24px; border: 3px solid var(--edge); border-radius: 20px; }
+      #happened h2 { font-size: 30px; margin: 0; }
+      #happenedList { margin: 12px 0 0; padding-left: 28px; font-size: 20px; }
+      #happenedList .at { color: var(--dim); }
     </style>
   </head>
   <body>
@@ -45,6 +49,13 @@
       </header>
       <nav id="groups" aria-label="Rühmad"></nav>
       <main id="open" aria-live="polite"></main>
+      <!-- Round 13 (report.ts): the last caught failures, newest first; hidden while there are none. -->
+      <section id="happened" hidden>
+        <h2 id="happenedTitle"></h2>
+        <p class="en" id="happenedEn"></p>
+        <p id="happenedNote"></p>
+        <ol id="happenedList"></ol>
+      </section>
     </div>
     <script src="dist/page.js"></script>
     <script src="dist/help.js"></script>
