@@ -8,7 +8,10 @@ import { PHRASE_GROUPS, helpGroupForHash, phraseDoes, phraseSaid } from '../../s
 import type { PhraseGroup } from '../../src/core/phrases.ts'
 import { STRINGS } from '../../src/core/strings.ts'
 import { createDwell } from './dwell.ts'
-import type { ToPage } from './messages.ts'
+import { REPORTS_KEY } from './messages.ts'
+import type { Reported, ToPage } from './messages.ts'
+import { reports } from './report.ts'
+import { onChange } from './settings.ts'
 import { mountStrip } from './strip.ts'
 
 const text = STRINGS.et.strip
@@ -108,6 +111,32 @@ renderCards()
 fromHash()
 // A second "abi vormid" while the page is open changes only the hash.
 window.addEventListener('hashchange', fromHash)
+
+/** Round 13: "Mis juhtus": the failures report.ts kept, newest first, each with its time and where it was caught. */
+function renderHappened(rows: readonly Reported[]): void {
+  const section = document.getElementById('happened')
+  const list = document.getElementById('happenedList')
+  if (!section || !list) return
+  section.hidden = rows.length === 0
+  list.replaceChildren(
+    ...rows.map((row) => {
+      const li = document.createElement('li')
+      const at = document.createElement('span')
+      at.className = 'at'
+      at.textContent = new Date(row.at).toLocaleTimeString('et-EE')
+      li.append(at, ` ${row.where}: ${row.message}`)
+      return li
+    }),
+  )
+}
+setText('happenedTitle', text.helpHappened)
+setText('happenedEn', en.helpHappened)
+setText('happenedNote', text.helpHappenedNote)
+const showHappened = (): void => {
+  reports().then(renderHappened, () => renderHappened([]))
+}
+showHappened()
+onChange([REPORTS_KEY], showHappened)
 
 mountStrip()
 

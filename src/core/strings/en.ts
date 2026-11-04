@@ -487,6 +487,8 @@ export const EN: StringLines = {
     connConnecting: 'Connecting',
     connDown: 'The server is not answering',
     helpTitle: 'What you can say',
+    helpHappened: 'What happened',
+    helpHappenedNote: 'The last errors Ütle caught, newest first. They are gone when the browser closes.',
     helpHint: 'Rest your eyes on a group for one second to open it. Or say “show numbers” and a number. “read aloud” reads the open group.',
     askingFold: 'The bar is hidden while the page is asking.',
   },

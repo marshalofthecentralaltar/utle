@@ -378,6 +378,9 @@ export interface Strings {
     /** Round 9 (30.2.3): the help page. */
     helpTitle: string
     helpHint: string
+    /** Round 13 (report.ts): the help page's list of caught failures, and the line under its heading. */
+    helpHappened: string
+    helpHappenedNote: string
     /** 30.1: the pill's title while the strip is folded because the page asks something. */
     askingFold: string
   }

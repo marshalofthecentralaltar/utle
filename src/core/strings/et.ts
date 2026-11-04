@@ -489,6 +489,8 @@ export const ET: StringLines = {
     connConnecting: 'Ühendan',
     connDown: 'Server ei vasta',
     helpTitle: 'Mida saab öelda',
+    helpHappened: 'Mis juhtus',
+    helpHappenedNote: 'Viimased vead, mille Ütle kinni püüdis, uuemad ees. Need kaovad, kui brauser suletakse.',
     helpHint: 'Vaata rühmale üks sekund, et see avada. Või ütle „näita numbreid“ ja number. „loe ette“ loeb avatud rühma ette.',
     askingFold: 'Riba on peidus, kuni leht küsib.',
   },
