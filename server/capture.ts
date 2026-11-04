@@ -9,7 +9,7 @@
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ASR_SAMPLE_RATE } from '../src/speech/asrProtocol.ts'
-import type { Judgement } from './speaker.ts'
+import type { Judgement } from './speakerTypes.ts'
 
 export const CAPTURE_ENV = 'UTLE_CAPTURE'
 export const CAPTURE_LOG = 'log.tsv'
