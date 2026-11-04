@@ -1,56 +1,13 @@
 // Browser-side recogniser: flush and chains across pauses (moved from src/speech/local.test.ts, round 13)
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTIVE_HOLD_MS } from '../../../core/chain.ts'
 import { INSTANT_SETTLE_MS, LOCAL_HOLD_MS } from '../../asrProtocol.ts'
 import { createLocalRecognizer } from '../../local.ts'
-import { FakeSocket, FakeAudio } from './builders.ts'
+import { FakeSocket, FakeAudio, localHarness } from './builders.ts'
 
 describe('local recogniser (browser side)', () => {
-  let utterances: string[]
-  let interims: string[]
-  let errors: string[]
-  let lags: number[]
-  let unavailable: number
-  let failMic: boolean
-
-  const handlers = {
-    onUtterance: (text: string) => utterances.push(text),
-    onInterim: (text: string) => interims.push(text),
-    onError: (message: string) => errors.push(message),
-    onLag: (ms: number) => lags.push(ms),
-  }
-  const isInstant = (text: string): boolean => text === 'jah'
-  const make = () =>
-    createLocalRecognizer(handlers, isInstant, {
-      onUnavailable: () => (unavailable += 1),
-      connect: (events) => new FakeSocket(events),
-      audio: () => {
-        const audio = new FakeAudio()
-        audio.fail = failMic
-        return audio
-      },
-    })
-  const socket = (): FakeSocket => {
-    const s = FakeSocket.made.at(-1)
-    if (!s) throw new Error('no socket was opened')
-    return s
-  }
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    FakeSocket.made = []
-    FakeAudio.made = []
-    utterances = []
-    interims = []
-    errors = []
-    lags = []
-    unavailable = 0
-    failMic = false
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  const h = localHarness()
+  const { utterances, interims, handlers, isInstant, make, socket } = h
 
   describe('flush', () => {
     it('asks the server for the final with a text frame, and the final then goes without the hold', () => {
@@ -172,7 +129,7 @@ describe('local recogniser (browser side)', () => {
       createLocalRecognizer(
         { ...handlers, onUtteranceContinued: (text: string, added: string) => continued.push([text, added]) },
         isInstant,
-        { onUnavailable: () => (unavailable += 1), connect: (events) => new FakeSocket(events), audio: () => new FakeAudio() },
+        { onUnavailable: () => (h.unavailable += 1), connect: (events) => new FakeSocket(events), audio: () => new FakeAudio() },
       )
 
     beforeEach(() => {

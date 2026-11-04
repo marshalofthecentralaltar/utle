@@ -1,45 +1,14 @@
 // Browser-side recogniser: only the owner (moved from src/speech/local.test.ts, round 13)
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { INSTANT_SETTLE_MS, LOCAL_HOLD_MS, SPEAKER_REASONS, verdictFor } from '../../asrProtocol.ts'
 import type { PhraseProblem, SpeakerDecision, SpeakerReadiness, SpeakerReason, SpeakerTestResult } from '../../asrProtocol.ts'
 import { RETRAIN_AFTER_DROPS, STRICT_FLUSH_WAIT_MS, createLocalRecognizer, dropsFinal, retrainDue } from '../../local.ts'
 import type { EnrolDetail } from '../../recognizer.ts'
-import { FakeSocket, FakeAudio } from './builders.ts'
+import { FakeSocket, FakeAudio, localHarness } from './builders.ts'
 
 describe('local recogniser (browser side)', () => {
-  let utterances: string[]
-  let interims: string[]
-  let errors: string[]
-  let lags: number[]
-  let unavailable: number
-
-  const handlers = {
-    onUtterance: (text: string) => utterances.push(text),
-    onInterim: (text: string) => interims.push(text),
-    onError: (message: string) => errors.push(message),
-    onLag: (ms: number) => lags.push(ms),
-  }
-  const isInstant = (text: string): boolean => text === 'jah'
-  const socket = (): FakeSocket => {
-    const s = FakeSocket.made.at(-1)
-    if (!s) throw new Error('no socket was opened')
-    return s
-  }
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    FakeSocket.made = []
-    FakeAudio.made = []
-    utterances = []
-    interims = []
-    errors = []
-    lags = []
-    unavailable = 0
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  const h = localHarness()
+  const { utterances, interims, handlers, isInstant, socket } = h
 
   describe('only the owner (round 4)', () => {
     let foreign: number
@@ -57,7 +26,7 @@ describe('local recogniser (browser side)', () => {
     })
     const makeOwner = (onlyOwner: boolean) =>
       createLocalRecognizer(voiceHandlers(), isInstant, {
-        onUnavailable: () => (unavailable += 1),
+        onUnavailable: () => (h.unavailable += 1),
         connect: (events) => new FakeSocket(events),
         audio: () => new FakeAudio(),
         onlyOwner,

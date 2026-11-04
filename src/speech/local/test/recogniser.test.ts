@@ -1,55 +1,12 @@
 // Browser-side recogniser: finals, quick replies, reconnects and lag (moved from src/speech/local.test.ts, round 13)
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { INSTANT_SETTLE_MS, LOCAL_HOLD_MS } from '../../asrProtocol.ts'
 import { MAX_BUFFERED_BYTES, createLocalRecognizer } from '../../local.ts'
-import { FakeSocket, FakeAudio } from './builders.ts'
+import { FakeSocket, FakeAudio, localHarness } from './builders.ts'
 
 describe('local recogniser (browser side)', () => {
-  let utterances: string[]
-  let interims: string[]
-  let errors: string[]
-  let lags: number[]
-  let unavailable: number
-  let failMic: boolean
-
-  const handlers = {
-    onUtterance: (text: string) => utterances.push(text),
-    onInterim: (text: string) => interims.push(text),
-    onError: (message: string) => errors.push(message),
-    onLag: (ms: number) => lags.push(ms),
-  }
-  const isInstant = (text: string): boolean => text === 'jah'
-  const make = () =>
-    createLocalRecognizer(handlers, isInstant, {
-      onUnavailable: () => (unavailable += 1),
-      connect: (events) => new FakeSocket(events),
-      audio: () => {
-        const audio = new FakeAudio()
-        audio.fail = failMic
-        return audio
-      },
-    })
-  const socket = (): FakeSocket => {
-    const s = FakeSocket.made.at(-1)
-    if (!s) throw new Error('no socket was opened')
-    return s
-  }
-
-  beforeEach(() => {
-    vi.useFakeTimers()
-    FakeSocket.made = []
-    FakeAudio.made = []
-    utterances = []
-    interims = []
-    errors = []
-    lags = []
-    unavailable = 0
-    failMic = false
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  const h = localHarness()
+  const { utterances, interims, errors, lags, handlers, isInstant, make, socket } = h
 
   it('opens the microphone only when the server is ready, and streams its frames', async () => {
     const r = make()
@@ -79,7 +36,7 @@ describe('local recogniser (browser side)', () => {
 
   it('holds a final only holdMs when given one (the extension, 21.3)', () => {
     const r = createLocalRecognizer(handlers, isInstant, {
-      onUnavailable: () => (unavailable += 1),
+      onUnavailable: () => (h.unavailable += 1),
       connect: (events) => new FakeSocket(events),
       audio: () => new FakeAudio(),
       holdMs: 150,
@@ -191,7 +148,7 @@ describe('local recogniser (browser side)', () => {
     r.start()
     socket().says({ type: 'unavailable', reason: 'model_missing' })
     socket().close()
-    expect(unavailable).toBe(1)
+    expect(h.unavailable).toBe(1)
     vi.advanceTimersByTime(10_000)
     expect(FakeSocket.made).toHaveLength(1)
     expect(errors).toEqual([])
@@ -201,7 +158,7 @@ describe('local recogniser (browser side)', () => {
     const r = make()
     r.start()
     socket().drops()
-    expect(unavailable).toBe(1)
+    expect(h.unavailable).toBe(1)
     vi.advanceTimersByTime(10_000)
     expect(FakeSocket.made).toHaveLength(1)
   })
@@ -223,7 +180,7 @@ describe('local recogniser (browser side)', () => {
       socket().drops()
     }
     expect(FakeSocket.made).toHaveLength(5)
-    expect(unavailable).toBe(1)
+    expect(h.unavailable).toBe(1)
     vi.advanceTimersByTime(10_000)
     expect(FakeSocket.made).toHaveLength(5)
   })
@@ -240,18 +197,18 @@ describe('local recogniser (browser side)', () => {
     vi.advanceTimersByTime(10_000)
     expect(FakeSocket.made).toHaveLength(1)
     expect(utterances).toEqual([])
-    expect(unavailable).toBe(0)
+    expect(h.unavailable).toBe(0)
     expect(interims.at(-1)).toBe('')
   })
 
   it('says so and stops when the microphone is blocked', async () => {
-    failMic = true
+    h.failMic = true
     const r = make()
     r.start()
     socket().says({ type: 'ready' })
     await vi.waitFor(() => expect(errors).toHaveLength(1))
     expect(socket().closed).toBe(true)
-    expect(unavailable).toBe(0)
+    expect(h.unavailable).toBe(0)
   })
 
   it("passes the server's lag on, and 0 once it has caught up", () => {
@@ -267,7 +224,7 @@ describe('local recogniser (browser side)', () => {
   it('a quick reply released from a partial counts as the last delivery, so "siis ..." soon after continues it (round 5, M8)', () => {
     const continued: Array<[string, string]> = []
     const r = createLocalRecognizer({ ...handlers, onUtteranceContinued: (text, added) => continued.push([text, added]) }, isInstant, {
-      onUnavailable: () => (unavailable += 1),
+      onUnavailable: () => (h.unavailable += 1),
       connect: (events) => new FakeSocket(events),
       audio: () => new FakeAudio(),
     })
