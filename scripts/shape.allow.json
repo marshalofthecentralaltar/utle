@@ -2,7 +2,6 @@
   "extension/src/engine.ts#createEngine": "610 lines: the engine's state machine inside a closure factory; MACHINES splits it into engine/machine.ts + shell (MACHINES removes this)",
   "extension/src/engine/goals.ts#createGoals": "233 lines: goal state inside a closure factory; MACHINES moves it into the engine machine (MACHINES removes this)",
   "extension/src/strip.ts#mountStrip": "328 lines: the strip's state and DOM in one closure; MACHINES (strip/machine.ts + DOM shell) if it fits its budget (MACHINES removes this)",
-  "src/speech/local.ts#createLocalRecognizer": "417 lines: reconnects, continuation and the hold in one closure; SPEECH (SPEECH removes this)",
   "extension/src/offscreenMain.ts#startOffscreen": "223 lines: the offscreen document's state in one closure; no round 13 lane owns it (a later round removes this)",
   "src/core/strings/et.ts#browserDoing": "complexity 68: per-language logic in the string table; EDGES makes it one function over data (EDGES removes this)",
   "src/core/strings/en.ts#browserDoing": "complexity 68: per-language logic in the string table; EDGES makes it one function over data (EDGES removes this)",
