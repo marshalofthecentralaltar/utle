@@ -774,6 +774,18 @@ accessibility tree would, on any site, without site-specific paths:
   Kustuta sõnum), a confirmation dialog with `div[role=button]`s (Kustuta minu jaoks, Kustuta kõigi
   jaoks, Tühista), and a `contextmenu` handler that opens the same menu.
 
+## The engine (round 13)
+
+`src/engine/machine.ts` is the engine's state as a pure machine: `EngineState` (listening, the
+outage, the lag, enrolment, the entry flow, the scroll, the wake gate, the addressee check),
+`EngineEvent` (each recogniser callback, the socket, the server's status, the timers, listening on
+and off) and `step(state, event, now)`, which returns the next state and the effects in order. It
+has no timers, sockets, DOM, chrome.* or promises. `src/engine.ts` is the shell: it owns the
+recogniser, the timers, the queue, the live preview and the page, turns every callback into an event
+and runs the effects. One utterance's turn is `engine/job.ts`, the model's goals `engine/goals.ts`;
+the choices they make (the route, barge-in, the loop's and the chain's limits, the verification's
+verdict) are pure in `engine/goalMachine.ts`. `engine/machine.test.ts` is the transition table.
+
 ## Test
 
 - `npm run check` is typecheck, lint, test, shape, cycles, ext. `npm run shape` (`scripts/shape.ts`) prints every function over

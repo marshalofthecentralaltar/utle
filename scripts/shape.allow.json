@@ -1,6 +1,4 @@
 {
-  "extension/src/engine.ts#createEngine": "610 lines: the engine's state machine inside a closure factory; MACHINES splits it into engine/machine.ts + shell (MACHINES removes this)",
-  "extension/src/engine/goals.ts#createGoals": "233 lines: goal state inside a closure factory; MACHINES moves it into the engine machine (MACHINES removes this)",
   "extension/src/strip.ts#mountStrip": "328 lines: the strip's state and DOM in one closure; MACHINES (strip/machine.ts + DOM shell) if it fits its budget (MACHINES removes this)",
   "server/asrSession.ts#createAsrSession": "438 lines: endpointing, holds and the final's cut in one closure; SPEECH (asrSession/machine.ts) (SPEECH removes this)",
   "server/asrSession.ts#decoderInThread": "231 lines: the decoder thread shell; SPEECH splits it with asrSession (SPEECH removes this)",
