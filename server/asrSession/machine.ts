@@ -5,7 +5,7 @@
  * and the scheduler say; the effects are what the shell (server/asrSession.ts) does: send a message,
  * run the next step on a later turn, decode a frame, forget dropped frames, ask the decoder.
  *
- * step(state, event, now) never touches a timer, a socket, a Buffer or the decoder. The shell runs
+ * step(state, event, now) never touches a timer, a socket, the audio bytes or the decoder. The shell runs
  * the effects in order; an answer the decoder gives at once is the next event at once, so a
  * synchronous decoder sees the same order of messages as before round 13.
  */
