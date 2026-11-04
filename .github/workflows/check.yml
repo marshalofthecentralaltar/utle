@@ -1,0 +1,29 @@
+name: check
+
+on:
+  push:
+    branches: [main, 'r13-*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # typecheck, lint, test, shape, cycles, ext. No speech model and no API key: the tests use stand-ins.
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      # The suite serves its own fixtures and runs headed (headless Chromium crashes on the
+      # extension's service worker), so it needs a screen; the screen size keeps the window from 0 width.
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" npx tsx extension/test/run.ts

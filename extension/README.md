@@ -776,6 +776,9 @@ accessibility tree would, on any site, without site-specific paths:
 
 ## Test
 
+- `npm run check` is typecheck, lint, test, shape, cycles, ext. `npm run shape` (`scripts/shape.ts`) prints every function over
+  150 lines or complexity 40 and fails on one not in `scripts/shape.allow.json`; `npm run cycles` (`scripts/cycles.ts`) runs madge
+  and fails on an import cycle not in `scripts/cycles.allow.json`. `.github/workflows/check.yml` runs the gate and this suite under xvfb on GitHub.
 - `npx tsx extension/test/run.ts`: every browser command, including `readBox`, `setText`,
   `pressSend`, the M7 page commands (`readPage`, `clickItem`, `focusItem`, `siteSearch`, `media`,
   `pressKey`, `clearField`, `arm`, `bar`), the round 3 scroll modes (a page is 80% of the view, a little
