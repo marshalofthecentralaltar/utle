@@ -5,11 +5,12 @@ import { RECENT_COMMANDS, recentFrom } from '../../../src/core/meant.ts'
 import type { IntentChain } from '../../../src/core/pageIntent.ts'
 import { BUSY_FROM_S, JOB_WATCHDOG_MS } from './constants.ts'
 import { outcomeOf } from './helpers.ts'
-import type { EngineParts, Job } from './types.ts'
+import type { EngineDeps, Job, Shared, Work } from './types.ts'
+import type { Strings } from '../../../src/core/strings.ts'
 
-export type Work = ReturnType<typeof createWork>
+type WorkParts = { deps: EngineDeps; st: Shared; say(line: string): void; inpageText: Strings['inpage']; onWorkChange(): void }
 
-export function createWork({ deps, st, say, inpageText, onWorkChange }: Pick<EngineParts, 'deps' | 'st' | 'say' | 'inpageText' | 'onWorkChange'>) {
+export function createWork({ deps, st, say, inpageText, onWorkChange }: WorkParts): Work {
   /** Every job not finished: the one in its turn of the queue, those waiting for it, the verifications. */
   const jobs = new Set<Job>()
   /** The verifications in flight (round 3): a send waits for all of them before it sends. */

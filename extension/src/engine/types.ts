@@ -11,7 +11,10 @@ import type { Lang, Strings } from '../../../src/core/strings.ts'
 import type { Recognizer, RecognizerHandlers } from '../../../src/speech/recognizer.ts'
 import type { SpeakerDecision, SpeakerReason } from '../../../src/speech/asrProtocol.ts'
 import type { StripState } from '../messages.ts'
-import type { Work } from './work.ts'
+export type { Care } from './constants.ts'
+
+/** What the engine publishes to the strip, one patch at a time. */
+export type StripPatch = Partial<StripState>
 
 /** The functions of src/core/inpage.ts the engine calls. The test build passes a stand-in. */
 export interface InpageLogic {
@@ -131,9 +134,6 @@ export interface Engine {
   // ---------- end of wake word and places ----------
 }
 
-/** How hard the model is asked to think (round 5). */
-export type Care = NonNullable<IntentRequest['care']>
-
 /** One utterance being spoken: its base (the box before it began) and the preview in the box. */
 export interface Live {
   /** The box as it read when the utterance began. Null until readBox has answered. */
@@ -229,15 +229,13 @@ export interface Outcome {
 /** How one goal's loop ended: done (the chain may go on), or stopped for good. */
 export type GoalEnd = 'done' | 'stopped'
 
-/** The state the engine's parts share, owned by createEngine. */
-export interface EngineState {
+/** The record the job pipeline (engine/job.ts, engine/goals.ts) shares; the shell owns it. The machine (engine/machine.ts) owns the rest. */
+export interface Shared {
   session: InpageSession
   /** Round 10 (#5, 34.2): his last commands, what ran and whether it worked, oldest first (at most RECENT_COMMANDS). */
   recent: RecentCommand[]
   /** Round 11 (F6): the last step that ran typed into a one-line field and the strip read it back; the addressee check is told. */
   readBack: boolean
-  /** The server has said it has no model. A standing state: published on change only. */
-  modelOff: boolean
   /**
    * Round 4: the goals the last utterance finished, in his words, so a continued utterance
    * ("siis ava Karin") can carry them as `completed`.
@@ -245,14 +243,38 @@ export interface EngineState {
   lastDone: string[]
   /** Round 8 (29.4.2): his places, merged over the defaults by the offscreen document (setPlaces); none until then. */
   places: Place[]
+  /** Round 8 (29.4.3): "lisa koht" asked for the word; the next final within PLACE_ASK_MS is it. */
+  placeAsk: { action: 'save' | 'remove'; until: number } | null
 }
 
-/** What the engine's parts (work, goals, wake) call back into createEngine for; each takes what it uses (Pick). */
-export interface EngineParts {
+/** The jobs at work (engine/work.ts). */
+export interface Work {
+  /** Every job not finished: the one in its turn of the queue, those waiting for it, the verifications. */
+  jobs: Set<Job>
+  /** The verifications in flight (round 3): a send waits for all of them before it sends. */
+  pending: Set<Promise<void>>
+  /** Of those, the ones running page commands: the next utterance waits for them so commands do not interleave. */
+  acting: Set<Promise<void>>
+  think(on: boolean): void
+  resetThinking(): void
+  busyCheck(): void
+  newJob(utterance: string, send: boolean): Job
+  showChain(chain: IntentChain | null): void
+  giveUp(job: Job): void
+  watch(job: Job): void
+  beginWork(job: Job): void
+  endWork(job: Job): void
+}
+
+/** What the job pipeline calls back into the shell for (engine.ts EngineShell implements it). */
+export interface Shell {
   deps: EngineDeps
-  st: EngineState
+  st: Shared
   inpageText: Strings['inpage']
   wakeText: Strings['wake']
+  work: Work
+  /** The server has said it has no model (the machine's state). */
+  modelOff(): boolean
   say(line: string): void
   runSafe(command: BrowserCommand): Promise<BrowserResult>
   readBox(): Promise<BoxState>
@@ -261,13 +283,6 @@ export interface EngineParts {
   speakAloud(text: string): void
   scrollRan(command: BrowserCommand | undefined, result: BrowserResult, line: string): void
   placeStep(noun: string): InpageStep
-  work: Work
-  /** A job began or ended (the wake word's ACTIVE does not end mid-command). */
-  onWorkChange(): void
-  jobCount(): number
-  entry(): boolean
-  enrolling(): boolean
-  whileReading(utterance: string): boolean
-  dropLive(): void
-  isPlainSend(utterance: string): boolean
+  /** Round 8 (29.4.1): words the rules type into an armed box keep the wake word's ACTIVE. */
+  wakeDictation(job: Job, box: BoxState, rules: InpageStep): void
 }

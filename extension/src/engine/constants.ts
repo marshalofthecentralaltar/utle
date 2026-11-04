@@ -1,7 +1,10 @@
 // The engine's limits and timings (docs/ARCHITECTURE.md 21.2). createEngine's module re-exports the public ones.
 
 import type { BoxState } from '../../../src/browser/protocol.ts'
-import type { Care } from './types.ts'
+import type { IntentRequest } from '../../../src/core/pageIntent.ts'
+
+/** How hard the model is asked to think (round 5). */
+export type Care = NonNullable<IntentRequest['care']>
 
 /** Round 8 (29.4.3): how long "lisa koht" waits for the word. */
 export const PLACE_ASK_MS = 20_000
