@@ -4,566 +4,626 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ütle</title>
-<meta name="description" content="Ütle on Chrome'i laiendus inimestele, kes ei saa käsi kasutada: eestikeelne kõne kirjutatakse lehe enda sõnumikasti, viga parandatakse ja sõnum saadetakse häälega, ja sama häälega liigud veebis.">
-<meta name="theme-color" content="#0c0e11">
+<meta name="description" content="Ütle on Chrome’i laiendus, millega inimene, kes ei saa käsi kasutada, kirjutab sõnumeid ja liigub veebis eesti keeles rääkides.">
+<meta name="theme-color" content="#0f1412">
 <meta property="og:title" content="Ütle">
-<meta property="og:description" content="Chrome'i laiendus, millega kirjutad sõnumeid ja kasutad veebi eesti keeles rääkides.">
+<meta property="og:description" content="Chrome’i laiendus, millega kirjutad sõnumeid ja kasutad veebi eesti keeles rääkides.">
 <meta property="og:image" content="https://utle.ee/og.png">
 <meta property="og:url" content="https://utle.ee/">
-<meta property="og:video" content="https://utle.ee/demo.mp4">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-128.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,800&family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@500;600&display=swap">
 <style>
-/* One page. The opening shows the recorded product; then the problem, what Ütle does about it (three things,
-   one spoken sentence each), where speech goes, where the project stands, who we are, contact. Estonian is
-   written in the markup; English lives in the script at the bottom. */
+/* Plan (skill product-landing, 2026-11-30).
+   Brand: Ütle's own (docs/brand/README.md): Bricolage Grotesque, the wordmark whose umlaut is two green lights,
+   JetBrains Mono only for words a person says. EFS discipline: one intro moment, hairlines, one meaning per colour.
+   Changed against frontend-design's tells: no uppercase eyebrows, no "A · B" meta, no arrows on buttons, no cards;
+   the night is green-tinted and appears only where the product is shown (intro, demo, waitlist), reading is on white.
+   Layout: intro centred and one screen high; everything after it left-aligned on a 1160px column, one screen or less per section. */
 :root {
-  color-scheme: dark;
-  --ground: #0c0e11;
-  --raised: #14171b;
-  --well: #1b1f25;
-  --ink: #f3f1ea;
-  --ink-2: #a9aba3;
-  --ink-3: #6f736c;
-  --line: rgba(243,241,234,.09);
-  --line-2: rgba(243,241,234,.17);
-  --mint: #3ddc84;
-  --mint-ink: #08200f;
-  --amber: #f0b429;
-  --amber-soft: rgba(240,180,41,.14);
-  --display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
-  --text: 'Manrope', 'Segoe UI', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  --night: #0f1412; --night-2: #18201c; --night-3: #222c27; --night-ink: #eef3ef; --night-ink-2: #9fb0a7; --night-rule: #26302b;
+  --paper: #ffffff; --paper-2: #f3f6f4; --ink: #121715; --ink-2: #4c5852; --rule: #dfe6e2;
+  --go: #0e7a3c; --on-go: #ffffff; --done: #8a5a00; --focus: #0e7a3c;
+  --lit: #3ddc84; --lit-ink: #062313; --amber: #f0b429;
+  --chat: #f5f5f2; --chat-ink: #15171a; --chat-ink-2: #6a6f77; --chat-rule: #e3e1dc;
+  --f: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --m: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --col: 1160px;
 }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
-  color-scheme: light;
-  --ground: #f2f1ec; --raised: #ffffff; --well: #e9e8e1; --ink: #15171a; --ink-2: #4c504b; --ink-3: #6a6e66;
-  --line: rgba(21,23,26,.09); --line-2: rgba(21,23,26,.18);
-  --mint: #22c26b; --mint-ink: #06180c; --amber: #8a5a00; --amber-soft: rgba(184,124,0,.13);
-} }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --ground: #f2f1ec; --raised: #ffffff; --well: #e9e8e1; --ink: #15171a; --ink-2: #4c504b; --ink-3: #6a6e66;
-  --line: rgba(21,23,26,.09); --line-2: rgba(21,23,26,.18);
-  --mint: #22c26b; --mint-ink: #06180c; --amber: #8a5a00; --amber-soft: rgba(184,124,0,.13);
-}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0c100e; --paper-2: #131916; --ink: #eef3ef; --ink-2: #a3b3aa; --rule: #222b26; --go: #3ddc84; --on-go: #062313; --done: #f0b429; --focus: #3ddc84; color-scheme: dark; } }
+:root[data-theme="dark"] { --paper: #0c100e; --paper-2: #131916; --ink: #eef3ef; --ink-2: #a3b3aa; --rule: #222b26; --go: #3ddc84; --on-go: #062313; --done: #f0b429; --focus: #3ddc84; color-scheme: dark; }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--text); font-size: 18px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
-.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
-@media (max-width: 520px) { .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); } }
-a { color: inherit; text-underline-offset: 4px; }
-:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
-.skip { position: absolute; left: 16px; top: -60px; background: var(--mint); color: var(--mint-ink); padding: 10px 16px; border-radius: 10px; font-weight: 800; z-index: 10; }
-.skip:focus { top: 12px; }
-h1, h2, h3 { font-family: var(--display); font-variation-settings: 'opsz' 72; text-wrap: balance; margin: 0; }
-h2 { font-weight: 500; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.05; letter-spacing: -0.03em; }
-h3 { font-weight: 800; font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; }
-p { margin: 0; }
-.lede { color: var(--ink-2); max-width: 60ch; text-wrap: pretty; }
-.lede b, .prose b { color: var(--ink); font-weight: 700; }
-.prose { display: grid; gap: 18px; color: var(--ink-2); max-width: 62ch; text-wrap: pretty; }
-section { padding-block: clamp(64px, 8vw, 104px); border-top: 1px solid var(--line); }
-.head2 { display: grid; gap: 18px; margin-bottom: clamp(36px, 5vw, 56px); }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { background: var(--paper); color: var(--ink); font: 400 19px/1.6 var(--f); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--night); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.night :focus-visible, .intro :focus-visible { outline-color: var(--lit); }
+.col { max-width: var(--col); margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 520px) { .col { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); } }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+.said { font-family: var(--m); font-weight: 500; font-size: .9em; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.mark { font-family: var(--display); font-weight: 800; letter-spacing: -0.03em; line-height: .8; display: inline-flex; align-items: flex-end; font-variation-settings: 'opsz' 96; text-decoration: none; color: var(--ink); }
-.mark .u { position: relative; display: inline-block; }
-.mark .u i { position: absolute; top: -0.13em; width: .13em; height: .13em; border-radius: 50%; background: var(--mint); }
-.mark .u i:first-child { left: .015em; } .mark .u i:last-child { left: .235em; }
+/* ---------- Header: no ground over the intro, its ground once the page reaches it ---------- */
+.top { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; z-index: 50; transition: background-color .3s, border-color .3s, color .3s; color: var(--night-ink); border-bottom: 1px solid transparent; }
+.top .col { display: flex; align-items: center; gap: 32px; height: 72px; }
+.top nav { display: flex; gap: 28px; margin-left: auto; font-size: 16px; }
+.top nav a { color: inherit; opacity: .78; text-decoration: none; }
+.top nav a:hover { opacity: 1; }
+.top .wm { font-size: 30px; opacity: 0; transition: opacity .3s; }
+body[data-ground] .top { background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(10px); color: var(--ink); border-bottom-color: var(--rule); }
+body[data-ground] .top .wm { opacity: 1; }
+@media (max-width: 860px) { .top nav { display: none; } .top .btn { margin-left: auto; } }
 
-.said { font-family: var(--mono); font-size: .92em; color: var(--ink); }
-.q::before { content: '„'; color: var(--ink-3); } .q::after { content: '“'; color: var(--ink-3); }
-html[lang="en"] .q::before { content: '“'; } html[lang="en"] .q::after { content: '”'; }
+.wm { display: inline-flex; align-items: baseline; font-weight: 800; letter-spacing: -0.05em; line-height: 1; color: inherit; text-decoration: none; font-variation-settings: "opsz" 96; }
+.wm .u { position: relative; display: inline-block; }
+.wm .u i { position: absolute; top: .05em; width: .16em; height: .16em; border-radius: 50%; background: var(--lit); }
+.wm .u > i:nth-of-type(1) { left: .04em; } .wm .u > i:nth-of-type(2) { left: .29em; }
+body[data-ground] .top .wm .u i { background: var(--go); }
 
-.btn { display: inline-flex; align-items: center; gap: 10px; font: inherit; font-weight: 800; font-size: 17px; text-decoration: none; padding: 15px 22px; border-radius: 14px; border: 1px solid var(--line-2); background: transparent; color: var(--ink); cursor: pointer; transition: background-color .15s, border-color .15s, transform .15s; min-height: 52px; }
-.btn:hover { border-color: var(--ink-3); }
-.btn:active { transform: translateY(1px); }
-.btn.go { background: var(--mint); color: var(--mint-ink); border-color: transparent; }
-.btn.go:hover { background: color-mix(in srgb, var(--mint) 88%, var(--ink)); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border-radius: 14px; border: 0; font: 600 17px/1 var(--f); text-decoration: none; cursor: pointer; background: var(--go); color: var(--on-go); transition: transform .15s; white-space: nowrap; }
+.btn:hover { transform: translateY(-1px); }
+.btn.sm { min-height: 44px; padding: 0 18px; font-size: 16px; }
+.intro ~ * .btn, .night .btn, .top:not(body[data-ground] .top) .btn { }
+.night .btn, .top .btn { background: var(--lit); color: var(--lit-ink); }
+body[data-ground] .top .btn { background: var(--go); color: var(--on-go); }
+.btn.line { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; }
 
-/* nav */
-.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--ground) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-.nav .wrap { display: flex; align-items: center; gap: 28px; height: 76px; }
-.nav .mark { font-size: 34px; padding-top: 6px; }
-.nav ul { display: flex; gap: 26px; list-style: none; margin: 0 0 0 auto; padding: 0; font-weight: 600; font-size: 16px; color: var(--ink-2); }
-.nav ul a { text-decoration: none; } .nav ul a:hover { color: var(--ink); }
-.nav .btn { padding: 11px 18px; min-height: 46px; font-size: 16px; }
-.lang { display: inline-flex; border: 1px solid var(--line-2); border-radius: 12px; padding: 3px; gap: 2px; }
-.lang button { font: inherit; font-size: 14px; font-weight: 800; letter-spacing: .04em; color: var(--ink-2); background: none; border: 0; border-radius: 9px; padding: 7px 11px; min-height: 36px; min-width: 44px; cursor: pointer; }
-.lang button[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
-.lang button:hover:not([aria-pressed="true"]) { color: var(--ink); }
-@media (max-width: 960px) { .nav ul { display: none; } .nav .lang { margin-left: auto; } }
-@media (max-width: 440px) { .nav .btn { display: none; } }
+/* ---------- Intro: the mark builds itself, the sentence arrives, one arrow ---------- */
+.intro { position: relative; min-height: 100svh; display: grid; place-items: center; background: var(--night); color: var(--night-ink); overflow: hidden; padding: 96px 20px 120px; }
+.stage { display: grid; justify-items: center; text-align: center; gap: clamp(28px, 4vh, 44px); }
+.intro .wm { font-size: clamp(110px, 22vw, 280px); }
+.intro .wm .ltr { display: inline-block; overflow: hidden; padding-bottom: .12em; margin-bottom: -.12em; }
+.intro .wm .ltr > span { display: inline-block; }
+.intro .wm .u i { box-shadow: 0 0 0 0 rgba(61,220,132,.5); }
+.wave { position: absolute; left: 50%; top: 50%; display: flex; gap: clamp(8px, 1.4vw, 16px); transform: translate(-50%, -50%); pointer-events: none; }
+.wave i { width: clamp(8px, 1.3vw, 14px); height: clamp(8px, 1.3vw, 14px); border-radius: 50%; background: var(--lit); opacity: 0; }
+.intro .lede { max-width: 30ch; font-size: clamp(21px, 2.3vw, 28px); line-height: 1.35; font-weight: 400; color: var(--night-ink); font-variation-settings: "opsz" 28; }
+.intro .lede b { font-weight: 600; }
+.cue { position: absolute; left: 50%; bottom: 32px; width: 48px; height: 48px; margin-left: -24px; display: grid; place-items: center; color: var(--night-ink-2); border-radius: 50%; text-decoration: none; }
+.cue svg { width: 26px; height: 26px; }
 
-/* opening */
-.hero { padding-block: clamp(48px, 7vw, 88px) clamp(56px, 7vw, 96px); border-top: 0; }
-.hero .wrap { display: grid; gap: clamp(36px, 5vw, 56px); }
-.hero .top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 32px clamp(36px, 5vw, 72px); align-items: end; }
-@media (max-width: 900px) { .hero .top { grid-template-columns: minmax(0, 1fr); align-items: start; } }
-.hero h1 { font-weight: 500; font-size: clamp(42px, 6vw, 80px); line-height: .99; letter-spacing: -0.035em; max-width: 15ch; }
-.hero .lede { font-size: 20px; }
-.hero .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 30px; }
-.more { font-weight: 700; text-decoration-thickness: 1.5px; text-decoration-color: var(--ink-3); min-height: 44px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
-.more:hover { text-decoration-color: var(--ink); }
-.hero .meta { margin-top: 26px; font-size: 15px; color: var(--ink-3); max-width: 46ch; }
-.hero .meta b { color: var(--ink-2); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .intro .wm .u i { animation: light 620ms cubic-bezier(.2,.9,.3,1.3) both, glow 900ms ease-out 560ms 1 both; }
+  .intro .wm .u > i:nth-of-type(2) { animation-delay: 120ms, 680ms; }
+  .wave i { animation: wave 1100ms cubic-bezier(.4,0,.2,1) both; animation-delay: calc(380ms + var(--k) * 45ms); }
+  .intro .wm .ltr > span { animation: rise 760ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(1150ms + var(--k) * 70ms); }
+  .intro .lede { animation: show 700ms ease-out 1700ms both; }
+  .cue { animation: show 500ms ease-out 2200ms both; }
+  .cue svg { animation: nod 2400ms ease-in-out 2800ms infinite; }
+  @supports (animation-timeline: scroll()) {
+    .stage { animation: leave linear both; animation-timeline: scroll(root block); animation-range: 0 85vh; }
+    .cue { animation: gone linear both; animation-timeline: scroll(root block); animation-range: 0 20vh; }
+    @keyframes gone { to { opacity: 0; } }
+  }
+}
+@keyframes light { from { transform: scale(0); } }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(61,220,132,.55); } 100% { box-shadow: 0 0 0 .5em rgba(61,220,132,0); } }
+@keyframes wave { 0% { opacity: 0; transform: translateY(0) scale(.4); } 25% { opacity: 1; transform: translateY(calc(var(--a) * -1)) scale(1); } 55% { opacity: 1; transform: translateY(var(--a)) scale(1); } 100% { opacity: 0; transform: translateY(0) scale(.4); } }
+@keyframes rise { from { transform: translateY(105%); } }
+@keyframes show { from { opacity: 0; transform: translateY(10px); } }
+@keyframes nod { 50% { transform: translateY(6px); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-6vh) scale(.94); } }
 
-/* the recording */
-.demo { margin: 0; min-width: 0; }
-.frame { position: relative; border-radius: 20px; border: 1px solid var(--line-2); background: #0c0e11; overflow: hidden; box-shadow: 0 30px 80px -40px rgba(0,0,0,.6); }
-.frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #0c0e11; }
-.sound { position: absolute; right: 16px; top: 16px; display: inline-flex; align-items: center; gap: 10px; font: inherit; font-size: 15px; font-weight: 800; color: #08200f; background: #3ddc84; border: 0; border-radius: 12px; padding: 11px 16px; min-height: 46px; cursor: pointer; box-shadow: 0 8px 24px -8px rgba(0,0,0,.6); }
-.sound:hover { background: #5ae59a; }
-.sound svg { width: 18px; height: 18px; flex: none; }
-.sound[data-on="true"] { background: rgba(12,14,17,.82); color: #f3f1ea; border: 1px solid rgba(243,241,234,.25); }
-.demo figcaption { margin-top: 16px; font-size: 15px; color: var(--ink-3); max-width: 78ch; text-wrap: pretty; }
-.demo figcaption b { color: var(--ink-2); font-weight: 700; }
-.lines { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 12px; list-style: none; padding: 0; }
-.lines li { font-family: var(--mono); font-size: 14px; color: var(--ink); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 12px; }
+/* ---------- Sections ---------- */
+section.s { padding-block: clamp(88px, 11vw, 140px); }
+.head { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 32px 64px; align-items: end; margin-bottom: 56px; }
+.head h2 { font-size: clamp(38px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 700; font-variation-settings: "opsz" 72; }
+.head p { color: var(--ink-2); max-width: 36em; }
+.night .head p { color: var(--night-ink-2); }
+@media (max-width: 860px) { .head { grid-template-columns: 1fr; margin-bottom: 40px; } }
+.night { background: var(--night); color: var(--night-ink); }
 
-/* the problem */
-.problem .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
-@media (max-width: 860px) { .problem .grid { grid-template-columns: minmax(0, 1fr); } }
-.problem h2 { margin-bottom: 26px; }
-.figs { display: grid; gap: 30px; border-left: 1px solid var(--line-2); padding-left: clamp(20px, 3vw, 40px); }
-.figs p { color: var(--ink-2); font-size: 17px; }
-.figs .n { display: block; font-family: var(--display); font-weight: 800; font-size: 44px; letter-spacing: -0.03em; line-height: 1; color: var(--ink); margin-bottom: 8px; font-variation-settings: 'opsz' 96; }
+/* How it works: a player with its steps beside it */
+.player { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
+.steps button { width: 100%; text-align: left; display: grid; grid-template-columns: 40px 1fr; gap: 4px 14px; padding: 18px 18px 18px 14px; border-radius: 16px; border: 0; background: transparent; color: var(--night-ink-2); font: inherit; cursor: pointer; position: relative; overflow: hidden; transition: background-color .25s, color .25s; }
+.steps button::before { counter-increment: s; content: counter(s); grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 600 15px/1 var(--f); box-shadow: inset 0 0 0 1.5px var(--night-rule); }
+.steps b { font-size: 21px; font-weight: 600; color: var(--night-ink); letter-spacing: -0.01em; }
+.steps .said { font-size: 15px; color: var(--night-ink-2); }
+.steps button[aria-current="step"] { background: var(--night-2); color: var(--night-ink); }
+.steps button[aria-current="step"]::before { background: var(--lit); color: var(--lit-ink); box-shadow: none; }
+.steps button[aria-current="step"] .said { color: var(--lit); }
+.steps .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--lit); }
+.steps button[aria-current="step"] .bar { animation: fill var(--dur, 6s) linear forwards; }
+.player.paused .steps .bar { animation-play-state: paused; }
+@keyframes fill { to { width: 100%; } }
+.ctl { display: flex; gap: 16px; align-items: center; margin-top: 20px; padding-left: 14px; color: var(--night-ink-2); font-size: 16px; }
+.ctl button { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--night-2); color: var(--night-ink); font: 600 16px/1 var(--f); cursor: pointer; }
+@media (max-width: 960px) { .player { grid-template-columns: 1fr; gap: 28px; } .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .steps button { grid-template-columns: 1fr; padding: 14px; } .steps button::before { grid-row: auto; margin-bottom: 6px; } .steps .said { display: none; } }
 
-/* what Ütle does about it */
-.steps { display: grid; gap: 0; border-top: 1px solid var(--line-2); }
-.step { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 18px clamp(28px, 4vw, 64px); padding-block: clamp(30px, 4vw, 44px); border-bottom: 1px solid var(--line); }
-@media (max-width: 860px) { .step { grid-template-columns: minmax(0, 1fr); } }
-.step .was { color: var(--ink-3); font-size: 16px; margin-top: 10px; max-width: 42ch; text-wrap: pretty; }
-.step .now { display: grid; gap: 14px; color: var(--ink-2); max-width: 60ch; text-wrap: pretty; }
-.step .now b { color: var(--ink); font-weight: 700; }
-.ex { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; align-items: baseline; padding: 14px 16px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); font-size: 16px; }
-.ex dt { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
-.ex dd { margin: 0; }
-.ex dd.r { color: var(--amber); font-weight: 700; }
-.listen { margin-top: clamp(28px, 4vw, 40px); display: grid; gap: 14px; color: var(--ink-2); max-width: 62ch; text-wrap: pretty; }
-.listen b { color: var(--ink); font-weight: 700; }
+/* The stand-in browser and the floating Ütle panel */
+.win { border-radius: 18px; overflow: hidden; background: var(--chat); box-shadow: 0 50px 100px -50px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.06); }
+.chrome { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; background: #1b211e; }
+.chrome .d { display: flex; gap: 7px; } .chrome .d b { width: 11px; height: 11px; border-radius: 50%; background: #39443e; }
+.chrome .url { flex: 1; max-width: 300px; font: 500 12px/1 var(--m); color: #8fa097; background: #0e1311; border-radius: 999px; padding: 8px 14px; }
+.app { position: relative; display: grid; grid-template-columns: 32% minmax(0, 1fr); height: 440px; color: var(--chat-ink); font-size: 14px; line-height: 1.4; }
+.list { background: #fff; border-right: 1px solid var(--chat-rule); }
+.it { position: relative; display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--chat-rule); transition: background-color .3s; }
+.it.on { background: #eff1ee; }
+.av { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 700 12px/1 var(--f); color: #fff; }
+.it b { display: block; font-weight: 600; } .it span { color: var(--chat-ink-2); font-size: 12.5px; }
+.conv { display: flex; flex-direction: column; min-width: 0; }
+.conv .hd { padding: 12px 18px; border-bottom: 1px solid var(--chat-rule); background: #fff; font-weight: 600; }
+.msgs { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 16px 18px 6px; overflow: hidden; }
+.bub { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--chat-rule); }
+.bub small { color: var(--chat-ink-2); font-size: 10.5px; margin-left: 8px; }
+.bub.out { align-self: flex-end; background: #dcf2e3; border-color: #c4e6cf; }
+.bub.new { animation: pop .45s cubic-bezier(.2,.9,.3,1.25); }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.95); } }
+.compose { display: flex; gap: 8px; padding: 12px 18px 104px; }
+.box { position: relative; flex: 1; min-width: 0; min-height: 40px; padding: 10px 14px; border-radius: 20px; border: 1px solid #cfccc5; background: #fff; transition: border-color .3s, box-shadow .3s; }
+.box .ph { color: var(--chat-ink-2); }
+.box mark { background: #fbe3a6; color: inherit; border-radius: 3px; padding: 0 2px; }
+.box.armed { border-color: #0e7a3c; box-shadow: 0 0 0 4px rgba(14,122,60,.15); }
+.box .tag { position: absolute; left: 14px; top: -12px; font: 600 11px/1 var(--f); background: #0e7a3c; color: #fff; padding: 5px 8px; border-radius: 6px; opacity: 0; transform: translateY(4px); transition: all .3s; }
+.box.armed .tag { opacity: 1; transform: none; }
+.send { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #1d1f22; color: #fff; display: grid; place-items: center; font-size: 13px; }
+.hint { position: absolute; z-index: 3; top: -12px; left: 8px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 8px; background: #0f1412; color: var(--amber); font: 600 13px/26px var(--m); text-align: center; transform: scale(0); transition: transform .25s cubic-bezier(.2,.9,.3,1.4); }
+.app.hints .hint { transform: scale(1); }
+.app.hints .it, .app.hints .box, .app.hints .send { box-shadow: 0 0 0 2px rgba(240,180,41,.95); z-index: 2; }
+.hint.hit { background: var(--amber); color: #0f1412; }
+.veil { position: absolute; inset: 0; z-index: 1; background: rgba(15,20,18,0); pointer-events: none; transition: background-color .3s; }
+.app.hints .veil { background: rgba(15,20,18,.32); }
+.dock { position: absolute; z-index: 4; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(540px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 9px; border-radius: 22px; background: rgba(15,20,18,.96); color: var(--night-ink); box-shadow: 0 20px 40px -16px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.07); }
+.orb { position: relative; flex: none; width: 56px; height: 56px; border-radius: 17px; background: var(--night-3); display: grid; place-items: center; transition: background-color .3s; }
+.orb .bars { display: flex; gap: 3px; align-items: center; height: 24px; }
+.orb .bars i { width: 4px; height: 4px; border-radius: 2px; background: var(--night-ink-2); transition: height .1s; }
+.dock.on .orb { background: var(--lit); } .dock.on .orb .bars i { background: var(--lit-ink); }
+.orb svg { position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); }
+.orb svg rect { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 230; stroke-dashoffset: 230; }
+.orb.dwell svg rect { animation: dw 1s linear forwards; }
+@keyframes dw { to { stroke-dashoffset: 0; } }
+.dock .lines { flex: 1; min-width: 0; }
+.dock .h { font: 500 15px/1.35 var(--m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock .h.idle { font: 400 15px/1.35 var(--f); color: var(--night-ink-2); }
+.dock .r { font-size: 14px; color: var(--amber); min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock .r.wait { color: var(--night-ink-2); }
+.pointer { position: absolute; z-index: 5; width: 22px; height: 22px; border-radius: 50%; background: rgba(61,220,132,.35); box-shadow: 0 0 0 2px #0e7a3c; pointer-events: none; opacity: 0; transition: left .8s cubic-bezier(.4,0,.2,1), top .8s cubic-bezier(.4,0,.2,1), opacity .3s; }
+.pointer.on { opacity: 1; }
+@media (max-width: 600px) { .app { grid-template-columns: 1fr; height: 400px; } .list { display: none; } .dock .h { font-size: 13px; } .dock .r { font-size: 12.5px; } }
 
-/* where speech goes */
-.flow dl { display: grid; gap: 0; margin: 0; }
-.flow .row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px 32px; padding-block: 22px; border-top: 1px solid var(--line); }
-.flow .row:last-of-type { border-bottom: 1px solid var(--line); }
-@media (max-width: 720px) { .flow .row { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
-.flow dt { font-weight: 800; color: var(--ink); }
-.flow dd { margin: 0; color: var(--ink-2); max-width: 66ch; text-wrap: pretty; }
-.flow dd b { color: var(--ink); font-weight: 700; }
-.flow .after { margin-top: 28px; }
+/* What you can say */
+.groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; }
+.groups h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.groups ul { list-style: none; margin: 0; padding: 0; }
+.groups li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.groups li .said { display: block; font-size: 16px; color: var(--ink); }
+.groups li .said::before { content: "„"; color: var(--ink-2); } .groups li .said::after { content: "“"; color: var(--ink-2); }
+.groups li span { display: block; color: var(--ink-2); font-size: 16px; margin-top: 4px; line-height: 1.45; }
+@media (max-width: 1000px) { .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .groups { grid-template-columns: 1fr; gap: 32px; } }
 
-/* status, about */
-.status .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 80px); align-items: start; }
-@media (max-width: 860px) { .status .grid { grid-template-columns: minmax(0, 1fr); } }
-.status h2 { margin-bottom: 26px; }
-.next { list-style: none; margin: 0; padding: 0; display: grid; }
-.next li { padding: 16px 0; border-top: 1px solid var(--line); color: var(--ink-2); }
-.next li:last-child { border-bottom: 1px solid var(--line); }
-.next b { display: block; color: var(--ink); font-weight: 800; margin-bottom: 2px; }
-.about h2 { margin-bottom: 26px; }
-.install .lede { margin-bottom: 32px; max-width: 62ch; }
-.install h3 { margin: 0 0 14px; }
-.install-steps { padding-left: 1.4em; margin: 0; gap: 8px; }
+/* Who it is for */
+.who { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 64px; align-items: start; }
+.who .prose { display: grid; gap: 20px; font-size: 21px; line-height: 1.55; }
+.who .prose p + p { color: var(--ink-2); font-size: 19px; }
+.tools { width: 100%; border-collapse: collapse; font-size: 17px; }
+.tools caption { text-align: left; font-weight: 600; padding-bottom: 12px; }
+.tools th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 15px; padding: 10px 12px 10px 0; border-bottom: 2px solid var(--ink); vertical-align: bottom; }
+.tools td { padding: 13px 12px 13px 0; border-bottom: 1px solid var(--rule); }
+.tools td:not(:first-child) { width: 26%; }
+.yes, .no { display: inline-flex; align-items: center; gap: 8px; }
+.yes::before, .no::before { content: ""; width: 10px; height: 10px; border-radius: 50%; }
+.yes::before { background: var(--go); } .no::before { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.tools tr.us td { font-weight: 600; }
+.note { margin-top: 12px; font-size: 15px; color: var(--ink-2); }
+@media (max-width: 900px) { .who { grid-template-columns: 1fr; gap: 40px; } }
 
-/* contact */
-.contact .card { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 32px clamp(32px, 5vw, 72px); align-items: center; padding: clamp(28px, 4vw, 48px); border-radius: 24px; background: var(--raised); border: 1px solid var(--line); }
-@media (max-width: 860px) { .contact .card { grid-template-columns: minmax(0, 1fr); } }
-.contact h2 { margin-bottom: 18px; }
-.mail { display: grid; gap: 14px; justify-items: start; }
-.mail .label { font-size: 14px; font-weight: 700; color: var(--ink-3); letter-spacing: .04em; text-transform: uppercase; }
-.mail a.addr { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 3.6vw, 40px); letter-spacing: -0.02em; text-decoration: none; word-break: break-all; font-variation-settings: 'opsz' 96; }
-.mail a.addr:hover { text-decoration: underline; }
-.mail .row { display: flex; flex-wrap: wrap; gap: 10px; }
-.mail .note { font-size: 14px; color: var(--ink-3); min-height: 1.4em; }
+/* How the language model is used: a real sequence */
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); counter-reset: f; position: relative; }
+.flow li { position: relative; padding: 0 28px 0 0; }
+.flow li::before { counter-increment: f; content: counter(f); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); font: 700 17px/1 var(--f); position: relative; z-index: 1; }
+.flow li::after { content: ""; position: absolute; left: 44px; right: 0; top: 21px; height: 2px; background: var(--rule); }
+.flow li:last-child::after { display: none; }
+.flow h3 { margin-top: 20px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+.flow .where { margin-top: 4px; color: var(--go); font-weight: 600; font-size: 16px; }
+.flow p { margin-top: 10px; color: var(--ink-2); font-size: 17px; line-height: 1.5; }
+.flow.run li::after { background: linear-gradient(90deg, var(--go) 0 50%, var(--rule) 50% 100%); background-size: 200% 100%; background-position: 100% 0; animation: carry 3.6s linear infinite; animation-delay: calc(var(--k) * .9s); }
+@keyframes carry { 0% { background-position: 100% 0; } 25%, 100% { background-position: 0 0; } }
+.safe { margin-top: 72px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.safe h3 { font-size: 19px; font-weight: 700; }
+.safe p { margin-top: 6px; color: var(--ink-2); font-size: 17px; }
+@media (max-width: 900px) { .flow { grid-template-columns: 1fr; gap: 32px; } .flow li { padding: 0 0 0 64px; } .flow li::before { position: absolute; left: 0; top: 0; } .flow li::after { left: 21px; right: auto; top: 44px; bottom: -32px; width: 2px; height: auto; } .flow h3 { margin-top: 8px; } .safe { grid-template-columns: 1fr; gap: 24px; } }
 
-footer { padding-block: 40px 56px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 15px; }
-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px 32px; }
-footer .mark { font-size: 30px; padding-top: 6px; }
-footer p { max-width: 62ch; }
+/* Where it stands */
+.now { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 64px; }
+.now .prose { display: grid; gap: 18px; color: var(--ink-2); }
+.now .prose p:first-child { color: var(--ink); font-size: 21px; }
+.when { list-style: none; margin: 0; padding: 0; }
+.when li { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); }
+.when li:last-child { border-bottom: 1px solid var(--rule); }
+.when time, .when .t { color: var(--ink-2); font-size: 16px; padding-top: 2px; }
+.when b { font-weight: 600; display: block; }
+.when p { color: var(--ink-2); font-size: 16px; margin-top: 2px; }
+.when li.cur .t { color: var(--go); font-weight: 600; }
+@media (max-width: 900px) { .now { grid-template-columns: 1fr; gap: 32px; } }
+@media (max-width: 480px) { .when li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Waitlist */
+.join .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: start; }
+.join h2 { font-size: clamp(40px, 5vw, 68px); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
+.join .lead { margin-top: 24px; color: var(--night-ink-2); max-width: 30em; }
+form { display: grid; gap: 24px; }
+.fld label, legend { display: block; font-weight: 600; font-size: 17px; margin-bottom: 10px; }
+.inp { width: 100%; height: 60px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--night-rule); background: var(--night-2); color: var(--night-ink); font: 400 19px var(--f); }
+.inp:focus { outline: none; border-color: var(--lit); }
+.inp::placeholder { color: #6f8077; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role { position: relative; display: block; }
+.role input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.role span { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; border-radius: 14px; background: var(--night-2); box-shadow: inset 0 0 0 1.5px var(--night-rule); font-size: 17px; line-height: 1.3; transition: box-shadow .2s; }
+.role span::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--night-ink-2); transition: box-shadow .2s; }
+.role input:checked + span { box-shadow: inset 0 0 0 2px var(--lit); }
+.role input:checked + span::before { box-shadow: inset 0 0 0 2px var(--lit), inset 0 0 0 6px var(--night-2), inset 0 0 0 10px var(--lit); }
+.role input:focus-visible + span { outline: 3px solid var(--lit); outline-offset: 2px; }
+.check { display: flex; gap: 12px; align-items: center; font-size: 17px; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--lit); }
+.err { color: #ff9a8f; font-size: 17px; min-height: 1.4em; }
+.fine { color: var(--night-ink-2); font-size: 15px; }
+.ok { padding: 32px; border-radius: 20px; background: var(--night-2); }
+.ok h3 { font-size: 30px; letter-spacing: -0.02em; }
+.ok p { margin-top: 12px; color: var(--night-ink-2); }
+.ok .btn { margin-top: 24px; }
+@media (max-width: 900px) { .join .grid { grid-template-columns: 1fr; gap: 40px; } }
+@media (max-width: 520px) { .roles { grid-template-columns: 1fr; } }
+
+footer { background: var(--night); color: var(--night-ink-2); border-top: 1px solid var(--night-rule); padding-block: 48px 64px; font-size: 16px; }
+footer .col { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 32px; align-items: start; }
+footer .wm { font-size: 30px; color: var(--night-ink); }
+footer .c { display: flex; gap: 12px; align-items: center; color: var(--night-ink); }
+footer button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--night-2); color: var(--night-ink); font: 600 15px var(--f); cursor: pointer; }
+@media (max-width: 760px) { footer .col { grid-template-columns: 1fr; } }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* live-site additions: language switch, the e-mail sign-up, the privacy link */
+.lang { display: inline-flex; border-radius: 12px; box-shadow: inset 0 0 0 1.5px currentColor; padding: 3px; opacity: .9; }
+.lang button { min-width: 40px; min-height: 36px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: 600 14px/1 var(--f); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: currentColor; }
+.lang button[aria-pressed="true"] span { color: var(--night); }
+body[data-ground] .lang button[aria-pressed="true"] span { color: var(--paper); }
+@media (max-width: 860px) { .top .lang { margin-left: auto; } .top .btn { margin-left: 0; } }
+@media (max-width: 420px) { .top .btn.sm { padding: 0 12px; font-size: 14px; } .top .col { gap: 12px; } }
+.addr { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; color: var(--night-ink-2); font-size: 16px; }
+.addr b { color: var(--night-ink); font-weight: 600; }
+.addr button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--night-2); color: var(--night-ink); font: 600 15px var(--f); cursor: pointer; }
+.sent { color: var(--lit); font-size: 17px; min-height: 1.4em; }
+footer a { color: var(--night-ink); }
 </style>
 </head>
 <body>
 
-<a class="skip" href="#main" data-i18n="skip">Mine sisu juurde</a>
+<a class="sr" href="#how">Mine sisu juurde</a>
 
-<header class="nav">
-  <div class="wrap">
-    <a class="mark" href="#top" aria-label="Ütle"><span class="u"><i></i><i></i>u</span>tle</a>
-    <ul>
-      <li><a href="#probleem" data-i18n="nav1">Probleem</a></li>
-      <li><a href="#kuidas" data-i18n="nav2">Mida Ütle teeb</a></li>
-      <li><a href="#privaatsus" data-i18n="nav3">Privaatsus</a></li>
-      <li><a href="#meist" data-i18n="nav4">Meist</a></li>
-    </ul>
-    <div class="lang" role="group" aria-label="Keel / Language">
-      <button type="button" id="lang-et" lang="et" aria-pressed="true">ET</button>
-      <button type="button" id="lang-en" lang="en" aria-pressed="false">EN</button>
-    </div>
-    <a class="btn go" href="#kontakt" data-i18n="cta">Võta ühendust</a>
+<header class="top">
+  <div class="col">
+    <a class="wm" href="#top" aria-label="Ütle, lehe algusesse"><span class="u">u<i></i><i></i></span>tle</a>
+    <nav aria-label="Lehe osad"><a href="#how">Kuidas see töötab</a><a href="#say">Mida saad öelda</a><a href="#ai">Privaatsus</a><a href="#now">Kus Ütle on</a></nav>
+    <div class="lang" role="group" aria-label="Keel / Language"><button type="button" id="lang-et" aria-pressed="true"><span>ET</span></button><button type="button" id="lang-en" aria-pressed="false"><span>EN</span></button></div>
+    <a class="btn sm" href="#join">Liitu ootenimekirjaga</a>
   </div>
 </header>
 
-<main id="main">
-
-<section class="hero" id="top">
-  <div class="wrap">
-    <div class="top">
-      <h1 data-i18n="h1">Kirjuta sõnumeid ja kasuta veebi eesti keeles rääkides</h1>
-      <div>
-        <p class="lede" data-i18n-html="lede">Ütle on Chrome’i laiendus inimestele, kes ei saa käsi kasutada. Sa räägid, ja sõnad ilmuvad WhatsAppi või mõne muu lehe enda sõnumikasti. Vea parandad paari sõnaga, sõnumi saadad, kui ütled <span class="said q">saada</span>. Sama häälega avad lehti, vajutad nuppe ja täidad vorme.</p>
-        <div class="ctas">
-          <a class="btn go" href="#kontakt" data-i18n="cta2">Proovi Ütlet</a>
-          <button type="button" class="more" id="watch" data-i18n="watch">Vaata salvestust heliga</button>
-        </div>
-        <p class="meta" data-i18n-html="meta">Sai alguse TalTech Mektorys ja võitis 2026. aasta oktoobris NewWorkTechi kaasava digiinnovatsiooni häkatoni. <b>Praegu prototüüp.</b></p>
-      </div>
-    </div>
-
-    <figure class="demo">
-      <div class="frame">
-        <video id="demo" playsinline muted loop autoplay preload="metadata" poster="poster.jpg" aria-label="Salvestus: kolm öeldud lauset kirjutavad Marile sõnumi, vahetavad ühe sõna ja saadavad selle." data-i18n-attr="aria-label:videoLabel">
-          <source src="demo.webm" type="video/webm">
-          <source src="demo.mp4" type="video/mp4">
-        </video>
-        <button type="button" class="sound" id="sound" data-on="false" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 9a4 4 0 0 1 0 6"/><path class="w" d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
-          <span data-i18n="soundOn">Heli sisse</span>
-        </button>
-      </div>
-      <figcaption>
-        <span data-i18n-html="cap">Salvestus Ütle testlehel, mis jäljendab WhatsApp Webi; <b>kõnetuvastus ja laiendus on päris</b>, hääl on arvuti oma (TartuNLP kõnesüntees). Riba lehe allservas näitab, mida Ütle kuulis, ja selle all, mida ta tegi. Öeldud laused:</span>
-        <ul class="lines" aria-label="Öeldud laused">
-          <li class="q">kirjuta Marile, et jõuan homme kell kolm</li>
-          <li class="q">mitte kolm, vaid neli</li>
-          <li class="q">saada</li>
-        </ul>
-      </figcaption>
-    </figure>
+<main>
+<div class="intro" id="top">
+  <div class="stage">
+    <h1 class="wm" aria-label="Ütle"><span class="u"><span class="ltr"><span style="--k:0">u</span></span><i></i><i></i></span><span class="ltr"><span style="--k:1">t</span></span><span class="ltr"><span style="--k:2">l</span></span><span class="ltr"><span style="--k:3">e</span></span></h1>
+    <p class="lede">Chrome’i laiendus, millega inimene, kes ei saa käsi kasutada, <b>kirjutab sõnumeid ja liigub veebis eesti keeles rääkides.</b></p>
   </div>
-</section>
-
-<section class="problem" id="probleem">
-  <div class="wrap">
-    <div class="grid">
-      <div>
-        <h2 data-i18n="probH">Miks sõnumi kirjutamine võtab minuteid</h2>
-        <div class="prose">
-          <p data-i18n-html="prob1">Inimene, kes ei saa käsi kasutada, liigutab kursorit sageli <b>silmajälgijaga</b>. Sellega saab lehti avada ja nuppe vajutada, aga kirjutamine on aeglane: iga tähe valib ta ekraaniklaviatuurilt pilguga. Üks sõnum sõbrale võib võtta mitu minutit ja palju jõudu.</p>
-          <p data-i18n-html="prob2">Dikteerimine oleks kiirem, aga dikteerimisel tuleb vigu, ja vea parandamiseks on tavaliselt vaja klaviatuuri või hiirt. Kui neid kasutada ei saa, jääb vale sõna sisse või tuleb kogu lause uuesti öelda.</p>
-          <p data-i18n-html="prob3">Eesti keeles ei saa praegu ühegi levinud tööriistaga arvutit häälega juhtida. <b>Windows Voice Access, Apple Voice Control ja Dragon eesti keelt ei toeta.</b> Windowsi häälsisestus kirjutab eesti keelt, aga ei ava lehti ega vajuta nuppe.</p>
-        </div>
-      </div>
-      <div class="figs">
-        <p data-i18n-html="fig1"><span class="n">33 700</span>inimesel Eestis on registreeritud liikumispuue. Kui paljudel neist on käte kasutamine raske, aga kõne alles, ei ole teada.</p>
-        <p data-i18n-html="fig2"><span class="n">3</span>asja ütles silmajälgija kasutaja, kellega häkatoni esimesel päeval rääkisime: sõnumite trükkimine on aeglane, ta tahab brauseris häälega liikuda, ja eesti keeles. Sellest sai Ütle ülesanne.</p>
-      </div>
-    </div>
+  <div class="wave" aria-hidden="true">
+    <i style="--k:0;--a:6px"></i><i style="--k:1;--a:18px"></i><i style="--k:2;--a:34px"></i><i style="--k:3;--a:52px"></i><i style="--k:4;--a:30px"></i><i style="--k:5;--a:64px"></i><i style="--k:6;--a:40px"></i><i style="--k:7;--a:58px"></i><i style="--k:8;--a:26px"></i><i style="--k:9;--a:44px"></i><i style="--k:10;--a:16px"></i><i style="--k:11;--a:8px"></i>
   </div>
-</section>
+  <a class="cue" href="#how" aria-label="Keri edasi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></a>
+</div>
 
-<section class="how" id="kuidas">
-  <div class="wrap">
-    <div class="head2">
-      <h2 data-i18n="howH">Mida Ütle selle vastu teeb</h2>
-      <p class="lede" data-i18n="howLede">Ütle on riba iga veebilehe allservas. Sa räägid nagu tavaliselt, ja riba näitab alati, kuidas sind mõisteti, enne kui midagi tähtsat juhtub.</p>
+<section class="s night" id="how">
+  <div class="col">
+    <div class="head">
+      <h2>Kuidas Ütle töötab</h2>
+      <p>Ütle on väike paneel iga veebilehe allservas. Ülemine rida näitab, mida ta kuulis, alumine, mida ta tegi. Nii näed alati, kuidas sind mõisteti, enne kui midagi tähtsat juhtub.</p>
     </div>
-
-    <div class="steps">
-      <article class="step">
-        <div>
-          <h3 data-i18n="s1H">Kirjutab sinna, kus vestlus juba on</h3>
-          <p class="was" data-i18n="s1Was">Enne: iga täht pilguga ekraaniklaviatuurilt, siis kopeerimine õigesse kohta.</p>
-        </div>
-        <div class="now">
-          <p data-i18n-html="s1Now">Sõnad ilmuvad WhatsApp Webi või mõne muu lehe enda sõnumikasti <b>samal ajal, kui räägid</b>. Eraldi rakendust ega kopeerimist ei ole. Sõnum läheb teele alles siis, kui ütled <span class="said q">saada</span>.</p>
-          <dl class="ex">
-            <dt data-i18n="say">Ütled</dt><dd class="said q">kirjuta Marile, et jõuan homme kell kolm</dd>
-            <dt data-i18n="then">Juhtub</dt><dd class="r" data-i18n="s1Then">Ütle avab vestluse Mariga ja kirjutab lause sõnumikasti.</dd>
-          </dl>
-        </div>
-      </article>
-
-      <article class="step">
-        <div>
-          <h3 data-i18n="s2H">Parandab vea paari sõnaga</h3>
-          <p class="was" data-i18n="s2Was">Enne: vale sõna jäi sisse või tuli kogu lause uuesti öelda.</p>
-        </div>
-        <div class="now">
-          <p data-i18n-html="s2Now">Vale sõna vahetad ühe lausega. Saad ka liikuda sõnade ja lausete vahel, kustutada, lisada teksti keskele ja viimase muudatuse tagasi võtta. <b>Käed ei ole selleks vaja.</b></p>
-          <dl class="ex">
-            <dt data-i18n="say">Ütled</dt><dd class="said q">mitte kolm, vaid neli</dd>
-            <dt data-i18n="then">Juhtub</dt><dd class="r" data-i18n="s2Then">Sõnumikastis on nüüd „jõuan homme kell neli“.</dd>
-          </dl>
-        </div>
-      </article>
-
-      <article class="step">
-        <div>
-          <h3 data-i18n="s3H">Liigub veebis ja täidab vorme</h3>
-          <p class="was" data-i18n="s3Was">Enne: silmajälgija töötab lehtedel, aga vormid ja väikesed nupud on sellega rasked.</p>
-        </div>
-        <div class="now">
-          <p data-i18n-html="s3Now">Sama häälega avad lehti, kerid, vahetad vahelehti ja vajutad nuppe. <span class="said q">Näita numbreid</span> paneb numbri igale lingile ja nupule ning numbri ütlemine vajutab seda, nii et see töötab ka lehtedel, mida Ütle ei tunne. Isikukoodi, telefoninumbri ja e-posti aadressi võid öelda sõnadega, ja Ütle kirjutab need väljale numbrite ja märkidena.</p>
-          <dl class="ex">
-            <dt data-i18n="say">Ütled</dt><dd class="said q">mine youtube’i ja otsi kassivideod</dd>
-            <dt data-i18n="then">Juhtub</dt><dd class="r" data-i18n="s3Then">Ütle avab YouTube’i ja kirjutab otsingusse „kassivideod“.</dd>
-          </dl>
-        </div>
-      </article>
-    </div>
-
-    <div class="listen">
-      <p data-i18n-html="listen1"><b>Kuulamise lülitad sisse ilma käteta.</b> Ütle hakkab kuulama, kui hoiad silmajälgija kursorit sekundi mikrofoniplaadil, ja ka klõpsuga või häälega. <span class="said q">Puhka</span> lõpetab kirjutamise, kuni ütled <span class="said q">ärka üles</span>, nii et saad toas olijatega rääkida.</p>
-      <p data-i18n-html="listen2"><b>Levinud käsud tunneb Ütle ära kohe ja ilma internetita.</b> Muu lause loeb keelemudel koos lehe sisuga läbi ja valib tegevuse kindlast loendist; iga valikut kontrollitakse enne, kui midagi juhtub. Sõnumi saatmine, puhkamine ja tagasivõtmine tehakse ainult siis, kui need öeldakse täpselt.</p>
-    </div>
-  </div>
-</section>
-
-<section class="flow" id="privaatsus">
-  <div class="wrap">
-    <div class="head2">
-      <h2 data-i18n="flowH">Kuhu sinu kõne ja tekst lähevad</h2>
-    </div>
-    <dl>
-      <div class="row">
-        <dt data-i18n="f1T">Kõnetuvastus</dt>
-        <dd data-i18n-html="f1">Kõne tunneb ära Tallinna Tehnikaülikooli keeletehnoloogia labori eesti keele mudel. See töötab <b>sinu arvutis</b> või serveris, mille aadressi sinu abistaja seadetes sisestas. Kui server on teises masinas, lahkub heli sinu arvutist, ja seadete leht ütleb seda.</dd>
-      </div>
-      <div class="row">
-        <dt data-i18n="f2T">Mõistmine</dt>
-        <dd data-i18n-html="f2">Levinud käsud tunnevad ära kindlad reeglid. Muu lause saadetakse tekstina koos lehe lühikokkuvõttega Anthropicu keelemudelile Claude. <b>Heli sellele ei saadeta.</b></dd>
-      </div>
-      <div class="row">
-        <dt data-i18n="f3T">Kirjutamine</dt>
-        <dd data-i18n-html="f3">Sõnad kirjutatakse ainult kasti, mille ise valisid: avatud vestlusesse, väljale, millel klõpsasid, või väljale, mille numbri ütlesid. Sõnum saadetakse ainult siis, kui ütled <span class="said q">saada</span>.</dd>
-      </div>
-      <div class="row">
-        <dt data-i18n="f4T">Mida hoitakse</dt>
-        <dd data-i18n-html="f4">Heli ega öeldud teksti ei salvestata, ja server ei kirjuta neid oma logisse. Seaded ja salvestatud andmed, näiteks sinu e-post, on ainult sinu brauseris. Kui õpetad Ütlele oma häält, hoiab server hääle kirjeldust (arvude rida, mitte salvestist). Analüütikat ega reklaame ei ole.</dd>
-      </div>
-    </dl>
-    <p class="after"><a class="more" href="privaatsus" data-i18n="policy">Loe privaatsuspoliitikat</a></p>
-  </div>
-</section>
-
-<section class="status" id="seis">
-  <div class="wrap">
-    <div class="grid">
+    <div class="player" id="player">
       <div>
-        <h2 data-i18n="statH">Kus Ütle praegu on</h2>
-        <div class="prose">
-          <p data-i18n-html="stat1">Ütle on <b>prototüüp</b>. Seda on proovinud inimene, kellega see koos tehti, ja meie meeskond. Suurem osa on läbinud automaattestid salvestatud kõne ja testlehtedega; päris silmajälgija ja päris vormidega on proovitud vähe.</p>
-          <p data-i18n="stat2">Ütle töötab arvutis Google Chrome’is ja ainult veebilehtedel. Chrome’i veebipoes seda veel ei ole, nii et paigaldamiseks on praegu vaja meie abi.</p>
-        </div>
-      </div>
-      <div>
-        <h2 data-i18n="nextH">Järgmised sammud</h2>
-        <ul class="next">
-          <li><b data-i18n="n1T">Esimesed testijad</b><span data-i18n="n1">Inimesed, kes kasutavad Ütlet oma arvutis iga päev ja ütlevad, mis ei tööta.</span></li>
-          <li><b data-i18n="n2T">Chrome’i veebipood</b><span data-i18n="n2">Et paigaldamiseks ei oleks vaja arendajat.</span></li>
-          <li><b data-i18n="n3T">Rohkem lehti nime järgi</b><span data-i18n="n3">E-post, internetipank ja e-teenused nagu eesti.ee.</span></li>
-          <li><b data-i18n="n4T">Kogu arvuti</b><span data-i18n="n4">Hiljem programm, mis töötab ka teistes programmides peale brauseri.</span></li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="status install" id="paigaldamine">
-  <div class="wrap">
-    <h2 data-i18n="instH">Paigaldamine</h2>
-    <p class="lede" data-i18n="instLede">Ütle töötab arvutis Google Chrome’is ja Microsoft Edge’is. Lisaks laiendusele on vaja kõneserverit: see jookseb samas arvutis või meie serveris, mille aadressi ja võtme saad meilt.</p>
-    <div class="grid">
-      <div>
-        <h3 data-i18n="instAT">Praegu: abiline laadib laienduse failist</h3>
-        <ol class="prose install-steps">
-          <li data-i18n="instA1">Laienduse ZIP-faili saad meilt, kui kirjutad aadressil tere@utle.ee.</li>
-          <li data-i18n="instA2">Paki fail lahti kausta, mis jääb arvutisse alles. Laiendus laaditakse igal käivitamisel sellest kaustast.</li>
-          <li data-i18n-html="instA3">Ava Chrome’is <b>chrome://extensions</b> (Edge’is edge://extensions), lülita paremas ülanurgas sisse arendaja režiim („Developer mode“), vajuta „Load unpacked“ ja vali see kaust.</li>
-          <li data-i18n="instA4">Avaneb leht „Alustamine“. Abiline teeb selle viis sammu ühe korra: mikrofon, server, proovimine, hääl ja valmis.</li>
+        <ol class="steps" id="steps">
+          <li><button type="button" data-i="0"><b>Räägi</b><span class="said">„kirjuta Marile, et jõuan homme kell kolm“</span><i class="bar"></i></button></li>
+          <li><button type="button" data-i="1"><b>Paranda üks sõna</b><span class="said">„mitte kolm, vaid neli“</span><i class="bar"></i></button></li>
+          <li><button type="button" data-i="2"><b>Saada</b><span class="said">„saada“</span><i class="bar"></i></button></li>
+          <li><button type="button" data-i="3"><b>Vajuta numbri järgi</b><span class="said">„näita numbreid“, siis „neli“</span><i class="bar"></i></button></li>
         </ol>
+        <div class="ctl"><button type="button" id="pause" aria-pressed="false">Peata</button><span id="ctlnote">Vali samm või lase tal ise edasi minna.</span></div>
       </div>
-      <div>
-        <h3 data-i18n="instBT">Hiljem: Chrome’i veebipoest</h3>
-        <div class="prose">
-          <p data-i18n="instB1">Kui Ütle on Chrome’i veebipoes, paigaldad selle lingilt ja arendaja režiimi pole vaja. Leht „Alustamine“ avaneb samamoodi. Veebipoe link ei ole veel avalik.</p>
+      <div class="win" aria-hidden="true">
+        <div class="chrome"><span class="d"><b></b><b></b><b></b></span><span class="url">sõnumid.näidis</span></div>
+        <div class="app" id="app">
+          <div class="list">
+            <div class="it on"><span class="av" style="background:#b8507a">MM</span><div><b>Mari Maasikas</b><span>Kas jõuad homme?</span></div><em class="hint">1</em></div>
+            <div class="it"><span class="av" style="background:#4a74c4">JT</span><div><b>Jaan Tamm</b><span>Jah.</span></div><em class="hint">2</em></div>
+            <div class="it"><span class="av" style="background:#b98226">PK</span><div><b>Peeter Kask</b><span>Aitäh!</span></div><em class="hint">3</em></div>
+            <div class="it" id="kai"><span class="av" style="background:#378f62">KL</span><div><b>Kai Lepik</b><span>Neljapäeval kell 10</span></div><em class="hint">4</em></div>
+          </div>
+          <div class="conv">
+            <div class="hd" id="chd">Mari Maasikas</div>
+            <div class="msgs" id="msgs"></div>
+            <div class="compose"><div class="box" id="box"><span class="tag">Ütle kirjutab siia</span><span id="btx"></span><em class="hint">5</em></div><div class="send">➤<em class="hint">6</em></div></div>
+          </div>
+          <div class="veil"></div>
+          <div class="pointer" id="ptr"></div>
+          <div class="dock" id="dock">
+            <div class="orb" id="orb"><svg viewBox="0 0 66 66" preserveAspectRatio="none"><rect x="2" y="2" width="62" height="62" rx="19"/></svg><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="lines"><div class="h idle" id="dh">Vaata mikrofonile või ütle „Ütle“.</div><div class="r" id="dr"></div></div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="about" id="meist">
-  <div class="wrap">
-    <h2 data-i18n="aboutH">Meist</h2>
-    <div class="prose">
-      <p data-i18n-html="about1">Ütle sai alguse 5. ja 6. oktoobril 2026 NewWorkTechi kaasava digiinnovatsiooni häkatonil TalTech Mektorys Tallinnas ja <b>võitis selle</b>. Esimesel päeval rääkisime silmajälgija kasutajaga, kellel on liikumispuue; tema kolmest soovist sai Ütle ülesanne. Ta proovis Ütlet häkatonil ise, ja pärast iga proovi ehitasime juurde selle, mis tal puudu jäi: vormide täitmise, pikemate lausete mõistmise ja kirja suurendamise.</p>
-      <p data-i18n="about2">Meie eesmärk on, et inimene, kes ei saa käsi kasutada, saaks veebis teha sama, mida teised klaviatuuri ja hiirega: kirjutada lähedastele, lugeda uudiseid ja ajada asju e-teenustes, eesti keeles ja ilma, et keegi peaks kõrval istuma.</p>
-      <p data-i18n-html="about3">Kõnemudel on Tallinna Tehnikaülikooli keeletehnoloogia labori oma (MIT litsents). <b>See ei ole meie töö</b>, ja ilma selleta Ütlet ei oleks.</p>
+<section class="s" id="say">
+  <div class="col">
+    <div class="head">
+      <h2>Mida saad öelda</h2>
+      <p>Levinud käsud töötavad kohe ja ilma internetita. Muud laused loeb keelemudel koos lehe sisuga ja valib tegevuse kindlast nimekirjast. Iga valikut kontrollitakse enne, kui midagi juhtub.</p>
+    </div>
+    <div class="groups">
+      <div><h3>Sõnumid</h3><ul>
+        <li><span class="said">kirjuta Jaanile, et olen teel</span><span>Avab vestluse Jaaniga ja kirjutab lause.</span></li>
+        <li><span class="said">mitte kolm, vaid neli</span><span>Vahetab ühe sõna.</span></li>
+        <li><span class="said">kustuta viimane sõna</span><span>Kustutab viimase sõna.</span></li>
+        <li><span class="said">saada</span><span>Saadab sõnumi, ainult selle täpse sõnaga.</span></li>
+      </ul></div>
+      <div><h3>Lehed</h3><ul>
+        <li><span class="said">ava postimees</span><span>Avab postimees.ee.</span></li>
+        <li><span class="said">keri alla</span><span>Kerib lehte alla.</span></li>
+        <li><span class="said">näita numbreid</span><span>Paneb igale nupule numbri.</span></li>
+        <li><span class="said">pane vaheleht kinni</span><span>Sulgeb vahelehe.</span></li>
+      </ul></div>
+      <div><h3>Video ja lugemine</h3><ul>
+        <li><span class="said">mine youtube’i ja otsi kassivideod</span><span>Avab YouTube’i ja otsib.</span></li>
+        <li><span class="said">pane heli vaiksemaks</span><span>Vähendab helitugevust.</span></li>
+        <li><span class="said">loe ette</span><span>Loeb lehe eesti keeles ette.</span></li>
+        <li><span class="said">suurenda</span><span>Teeb lehe kirja suuremaks.</span></li>
+      </ul></div>
+      <div><h3>Ütle ise</h3><ul>
+        <li><span class="said">puhka</span><span>Ei kirjuta midagi, kuni ütled „ärka üles“.</span></li>
+        <li><span class="said">katkesta</span><span>Peatab kõik, mis parasjagu käib.</span></li>
+        <li><span class="said">võta tagasi</span><span>Võtab viimase muudatuse tagasi.</span></li>
+        <li><span class="said">ava seaded</span><span>Avab seaded, mida saab muuta häälega või pilguga.</span></li>
+      </ul></div>
     </div>
   </div>
 </section>
 
-<section class="contact" id="kontakt">
-  <div class="wrap">
-    <div class="card">
-      <div>
-        <h2 data-i18n="ctH">Proovi Ütlet või aita meid</h2>
-        <div class="prose">
-          <p data-i18n="ct1">Otsime inimesi, kes räägivad eesti keelt ja kellel on käte kasutamine raske, ning neid, kes neid aitavad. Kirjuta meile, ja lepime kokku aja, millal Ütle sinu arvutisse üles seada.</p>
-          <p data-i18n="ct2">Kirjuta ka siis, kui oled tegevusterapeut, töötad abivahenditega või esindad ühingut, kelle liikmetele Ütle võiks sobida.</p>
-        </div>
+<section class="s" id="who" style="background:var(--paper-2)">
+  <div class="col">
+    <div class="head"><h2>Kellele Ütle on mõeldud</h2></div>
+    <div class="who">
+      <div class="prose">
+        <p>Inimesele, kes ei saa käsi kasutada ja liigutab kursorit silmajälgijaga. Lehti avada ja nuppe vajutada saab pilguga, aga iga täht tuleb valida ekraaniklaviatuurilt, nii et üks sõnum sõbrale võtab minuteid.</p>
+        <p>Dikteerimine oleks kiirem, aga vea parandamiseks on tavaliselt vaja klaviatuuri või hiirt. Ütlega parandad vea paari sõnaga ja kõik nupud on piisavalt suured, et neid pilguga vajutada.</p>
       </div>
-      <div class="mail">
-        <span class="label" data-i18n="mailL">Meie e-post</span>
-        <a class="addr" href="mailto:tere@utle.ee">tere@utle.ee</a>
-        <div class="row">
-          <a class="btn go" href="mailto:tere@utle.ee?subject=%C3%9Ctle" data-i18n="write">Kirjuta meile</a>
-          <button type="button" class="btn" id="copy" data-i18n="copy">Kopeeri aadress</button>
-        </div>
-        <span class="note" id="copied" aria-live="polite"></span>
+      <div style="min-width:0;overflow-x:auto">
+        <table class="tools">
+          <caption>Kas tööriist töötab eesti keeles</caption>
+          <thead><tr><th>Tööriist</th><th>Kirjutab</th><th>Juhib brauserit</th></tr></thead>
+          <tbody>
+            <tr><td>Windows Voice Access</td><td><span class="no">ei</span></td><td><span class="no">ei</span></td></tr>
+            <tr><td>Apple Voice Control</td><td><span class="no">ei</span></td><td><span class="no">ei</span></td></tr>
+            <tr><td>Dragon</td><td><span class="no">ei</span></td><td><span class="no">ei</span></td></tr>
+            <tr><td>Windowsi häälsisestus</td><td><span class="yes">jah</span></td><td><span class="no">ei</span></td></tr>
+            <tr class="us"><td>Ütle</td><td><span class="yes">jah</span></td><td><span class="yes">jah</span></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Seis oktoobris 2026.</p>
       </div>
     </div>
   </div>
 </section>
 
+<section class="s" id="ai">
+  <div class="col">
+    <div class="head">
+      <h2>Mida keelemudel teeb ja kuhu sinu kõne läheb</h2>
+      <p>Iga lause teeb sama tee. Keelemudel ainult valib tegevuse kindlast nimekirjast; ta ei tee midagi ise ja heli ta ei saa.</p>
+    </div>
+    <ol class="flow run">
+      <li style="--k:0"><h3>Kuulab</h3><p class="where">Sinu arvutis</p><p>Ainult siis, kui mikrofoni nupp on roheline.</p></li>
+      <li style="--k:1"><h3>Tunneb kõne ära</h3><p class="where">Sinu arvutis või meie serveris</p><p>TalTechi eesti keele mudel teeb helist teksti. Kui server on teises masinas, ütleb seadete leht seda.</p></li>
+      <li style="--k:2"><h3>Mõistab</h3><p class="where">Reeglid, vajadusel Claude</p><p>Levinud käsud tunnevad ära reeglid. Muu lause läheb tekstina koos lehe lühikokkuvõttega Anthropicu mudelile Claude.</p></li>
+      <li style="--k:3"><h3>Teeb ja ütleb, mida tegi</h3><p class="where">Ainult kasti, mille valisid</p><p>Saatmine, puhkamine ja tagasivõtmine toimuvad ainult siis, kui sõna on öeldud täpselt.</p></li>
+    </ol>
+    <div class="safe">
+      <div><h3>Kui Ütle eksib</h3><p>Ütle „võta tagasi“ või „katkesta“. Kui toas räägib keegi teine, ei jõua tema sõnad sinu sõnumisse.</p></div>
+      <div><h3>Mida ei salvestata</h3><p>Heli ega öeldud teksti ei salvestata ega logita. Analüütikat ega reklaame ei ole.</p></div>
+      <div><h3>Sinu hääl</h3><p>Kui õpetad Ütlele oma häält, hoiab server hääle kirjeldust, mitte salvestist.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="now" style="background:var(--paper-2)">
+  <div class="col">
+    <div class="head"><h2>Kus Ütle praegu on</h2></div>
+    <div class="now">
+      <div class="prose">
+        <p>Ütle on prototüüp. Seda on proovinud inimene, kellega see koos ehitati, ja meie meeskond.</p>
+        <p>See töötab arvutis Google Chrome’is ja Microsoft Edge’is, ainult veebilehtedel. Chrome’i veebipoes seda veel ei ole, nii et paigaldame selle praegu koos sinuga.</p>
+        <p>Kõnemudel on Tallinna Tehnikaülikooli keeletehnoloogia labori oma (MIT litsents). Ilma selleta Ütlet ei oleks.</p>
+      </div>
+      <ol class="when">
+        <li><time datetime="2026-10-06">6. oktoober 2026</time><div><b>Ütle võidab NewWorkTechi häkatoni</b><p>TalTech Mektorys, koos silmajälgija kasutajaga, kes andis Ütlele ülesande.</p></div></li>
+        <li class="cur"><span class="t">Praegu</span><div><b>Esimesed testijad</b><p>Inimesed, kes kasutavad Ütlet iga päev ja ütlevad, mis ei tööta.</p></div></li>
+        <li><span class="t">Järgmiseks</span><div><b>Chrome’i veebipood</b><p>Et paigaldamiseks ei oleks vaja arendajat.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="s night join" id="join">
+  <div class="col grid">
+    <div>
+      <h2>Liitu ootenimekirjaga</h2>
+      <p class="lead">Otsime inimesi, kes räägivad eesti keelt ja kellel on käte kasutamine raske, ning neid, kes neid aitavad. Kirjutame sulle, kui saame Ütle sinu arvutisse üles seada.</p>
+    </div>
+    <div style="min-width:0">
+      <form id="form" novalidate>
+        <fieldset><legend>Kes sa oled?</legend>
+          <div class="roles">
+            <label class="role"><input type="radio" name="role" id="r1" value="Kasutaksin Ütlet ise"><span>Kasutaksin Ütlet ise</span></label>
+            <label class="role"><input type="radio" name="role" id="r2" value="Aitan lähedast või klienti"><span>Aitan lähedast või klienti</span></label>
+            <label class="role"><input type="radio" name="role" id="r3" value="Tegevusterapeut või abivahendite spetsialist"><span>Tegevusterapeut või abivahendite spetsialist</span></label>
+            <label class="role"><input type="radio" name="role" id="r4" value="Esindan ühingut või asutust"><span>Esindan ühingut või asutust</span></label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="tracker"><span>Kasutan silmajälgijat, või kasutab see, keda aitan</span></label>
+        <div class="err" id="err" role="alert"></div>
+        <div><button class="btn" type="submit">Koosta e-kiri</button></div>
+        <p class="sent" id="sent" aria-live="polite"></p>
+        <p class="fine">Avaneb sinu e-posti programm ja kirjas on juba sinu valikud. Saada see meile ja kirjutame sulle vastu.</p>
+        <p class="addr"><span>Kui e-posti programm ei avane, kirjuta aadressile</span> <b>tere@utle.ee</b> <button type="button" id="copy2">Kopeeri aadress</button></p>
+      </form>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer>
-  <div class="wrap">
-    <a class="mark" href="#top" aria-label="Ütle"><span class="u"><i></i><i></i>u</span>tle</a>
-    <p data-i18n-html="foot">„Ütle“ on inglise keeles „say“. Kõnemudel: Tallinna Tehnikaülikooli keeletehnoloogia labor, MIT litsents. <a href="privaatsus" data-i18n="footPriv">Privaatsus</a></p>
+  <div class="col">
+    <a class="wm" href="#top" aria-label="Ütle"><span class="u">u<i></i><i></i></span>tle</a>
+    <p>„Ütle“ on inglise keeles „say“. Kõnemudel: Tallinna Tehnikaülikooli keeletehnoloogia labor, MIT litsents. NewWorkTechi kaasava digiinnovatsiooni häkatoni võitja, TalTech Mektory, oktoober 2026. <a href="privaatsus">Privaatsuspoliitika</a></p>
+    <div class="c"><span>tere@utle.ee</span><button type="button" id="copy">Kopeeri aadress</button></div>
   </div>
 </footer>
 
 <script>
 (() => {
-  /* Estonian is written in the markup; English lives here. */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+
+  /* Header ground: none over the intro, its own once the next section reaches it. */
+  const intro = $('top');
+  const setGround = () => { const r = intro.getBoundingClientRect(); if (r.bottom <= 72) document.body.dataset.ground = ''; else delete document.body.dataset.ground; };
+  addEventListener('scroll', setGround, { passive: true }); setGround();
+
+  /* ---------- The player ---------- */
+  const app = $('app'), msgs = $('msgs'), box = $('box'), btx = $('btx'), dock = $('dock'), dh = $('dh'), dr = $('dr'), ptr = $('ptr'), orb = $('orb');
+  const bars = [...orb.querySelectorAll('.bars i')], buttons = [...document.querySelectorAll('#steps button')], player = $('player');
+  const PH = '<span class="ph">Kirjuta sõnum</span>', BASE = '<div class="bub">Kas jõuad homme? <small>09:10</small></div>', SENT = '<div class="bub out">Jõuan homme kell neli. <small>09:12</small></div>';
+  let token = 0, paused = false, waveT = null, cur = 0, nextT = null;
+  const wait = (ms, my) => new Promise((res, rej) => { const go = () => { if (my !== token) return rej(0); if (paused) return setTimeout(go, 150); res(); }; setTimeout(go, reduce ? 0 : ms); });
+  function listen(on) { dock.classList.toggle('on', on); clearInterval(waveT); if (on && !reduce) waveT = setInterval(() => bars.forEach(b => b.style.height = (4 + Math.random() * 18) + 'px'), 110); else bars.forEach((b, i) => b.style.height = on ? [8, 14, 18, 12, 6][i] + 'px' : '4px'); }
+  function say(h, r, idle) { dh.className = 'h' + (idle ? ' idle' : ''); dh.textContent = h; dr.className = 'r'; dr.textContent = r || ''; }
+  function setBox(html, armed) { btx.innerHTML = html; box.classList.toggle('armed', !!armed); }
+  function chat(who) { app.querySelectorAll('.it').forEach((x, k) => x.classList.toggle('on', who === 'kai' ? x.id === 'kai' : k === 0)); $('chd').textContent = who === 'kai' ? 'Kai Lepik' : 'Mari Maasikas'; }
+  async function speak(text, my) { dh.className = 'h'; dh.textContent = ''; dr.textContent = ''; for (const w of text.split(' ')) { dh.textContent += (dh.textContent ? ' ' : '') + w; await wait(240, my); } }
+  async function did(text, my, ms = 650) { dr.className = 'r wait'; dr.textContent = '…'; await wait(ms, my); dr.className = 'r'; dr.textContent = text; }
+  function at(el) { const a = app.getBoundingClientRect(), b = el.getBoundingClientRect(); ptr.style.left = (b.left - a.left + b.width / 2 - 11) + 'px'; ptr.style.top = (b.top - a.top + b.height / 2 - 11) + 'px'; }
+  function snap(n) {
+    app.classList.remove('hints'); app.querySelectorAll('.hint').forEach(h => h.classList.remove('hit')); ptr.classList.remove('on'); orb.classList.remove('dwell'); chat('mari');
+    msgs.innerHTML = BASE + (n >= 3 ? SENT : '');
+    setBox(n === 1 ? 'Jõuan homme kell kolm.' : n === 2 ? 'Jõuan homme kell <mark>neli</mark>.' : PH, n === 1 || n === 2);
+    listen(n > 0);
+    const last = [null, ['kirjuta Marile, et jõuan homme kell kolm', 'Kirjutasin Marile. Ütle „saada“, kui sõnum on valmis.'], ['mitte kolm, vaid neli', 'Vahetasin „kolm“ sõnaks „neli“.'], ['saada', 'Saadetud Marile.']][n];
+    if (last) say(last[0], last[1]); else say('Vaata mikrofonile või ütle „Ütle“.', '', true);
+  }
+  const scenes = [
+    async my => { snap(0); at(app.querySelector('.conv .hd')); ptr.classList.add('on'); await wait(600, my); at(orb); await wait(900, my); orb.classList.add('dwell'); await wait(1050, my); ptr.classList.remove('on'); orb.classList.remove('dwell'); listen(true); say('Kuulan…', '', true); await wait(400, my); await speak('kirjuta Marile, et jõuan homme kell kolm', my); await did('Kirjutasin Marile. Ütle „saada“, kui sõnum on valmis.', my, 900); setBox('Jõuan homme kell kolm.', true); },
+    async my => { snap(1); await wait(500, my); await speak('mitte kolm, vaid neli', my); await did('Vahetasin „kolm“ sõnaks „neli“.', my); setBox('Jõuan homme kell <mark>neli</mark>.', true); },
+    async my => { snap(2); await wait(500, my); await speak('saada', my); await did('Saadetud Marile.', my, 400); setBox(PH, false); msgs.insertAdjacentHTML('beforeend', SENT.replace('bub out', 'bub out new')); },
+    async my => { snap(3); await wait(500, my); await speak('näita numbreid', my); await did('Ütle number, mida vajutada. 6 numbrit.', my, 300); app.classList.add('hints'); await wait(1700, my); await speak('neli', my); const h = $('kai').querySelector('.hint'); h.classList.add('hit'); await wait(650, my); app.classList.remove('hints'); h.classList.remove('hit'); chat('kai'); msgs.innerHTML = '<div class="bub">Neljapäeval kell 10 sobib? <small>08:41</small></div>'; await did('Avasin vestluse: Kai Lepik.', my, 200); }
+  ];
+  const DUR = [9800, 5200, 4200, 8400];
+  function go(i, auto) {
+    cur = i; const my = ++token; clearTimeout(nextT);
+    buttons.forEach((b, k) => { if (k === i) { b.setAttribute('aria-current', 'step'); b.style.setProperty('--dur', DUR[k] + 'ms'); const bar = b.querySelector('.bar'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; } else b.removeAttribute('aria-current'); });
+    scenes[i](my).then(() => { if (my !== token || reduce) return; const after = () => { if (my !== token) return; if (paused) return (nextT = setTimeout(after, 200)); go((i + 1) % 4, true); }; nextT = setTimeout(after, 1800); }).catch(() => {});
+  }
+  buttons.forEach((b, i) => b.onclick = () => go(i));
+  $('pause').onclick = e => { paused = !paused; e.currentTarget.setAttribute('aria-pressed', paused); e.currentTarget.textContent = m(paused ? 'play' : 'pause'); player.classList.toggle('paused', paused); };
+  if (reduce) { snap(1); buttons[0].setAttribute('aria-current', 'step'); }
+  else { snap(0); buttons[0].setAttribute('aria-current', 'step'); const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { io.disconnect(); go(0); } }, { threshold: .35 }); io.observe(player); }
+
+  /* ---------- Language: Estonian is in the markup; English is here, keyed by the Estonian ---------- */
   const EN = {
-    skip: 'Skip to content', nav1: 'The problem', nav2: 'What Ütle does', nav3: 'Privacy', nav4: 'About us', cta: 'Get in touch',
-    h1: 'Write messages and use the web by speaking Estonian',
-    lede: 'Ütle is a Chrome extension for people who cannot use their hands. You speak, and the words appear in WhatsApp’s own message box, or that of another site. You fix a mistake with a few words and send the message when you say <span class="said q">saada</span>. With the same voice you open sites, press buttons and fill in forms.',
-    cta2: 'Try Ütle', watch: 'Watch the recording with sound',
-    meta: 'Started at TalTech Mektory and won the NewWorkTech Inclusive Digital Innovation Hackathon in October 2026. <b>A prototype for now.</b>',
-    videoLabel: 'Recording: three spoken sentences write a message to Mari, change one word and send it.',
-    soundOn: 'Sound on', soundOff: 'Sound off',
-    cap: 'Recorded on Ütle’s test page, which stands in for WhatsApp Web; <b>the speech recognition and the extension are real</b>, the voice is a computer’s (TartuNLP speech synthesis). The bar at the bottom shows what Ütle heard and, under it, what it did. The sentences, in Estonian:',
-    probH: 'Why one message takes minutes',
-    prob1: 'A person who cannot use their hands often moves the pointer with an <b>eye tracker</b>. It opens pages and presses buttons, but writing with it is slow: every letter is picked from an on-screen keyboard by looking at it. One message to a friend can take several minutes and a lot of effort.',
-    prob2: 'Dictation would be faster, but dictation makes mistakes, and fixing a mistake usually needs a keyboard or a mouse. Without them the wrong word stays in, or the whole sentence has to be said again.',
-    prob3: 'No common tool controls a computer by voice in Estonian. <b>Windows Voice Access, Apple Voice Control and Dragon do not support Estonian.</b> Windows voice typing writes Estonian but does not open pages or press buttons.',
-    fig1: '<span class="n">33,700</span>people in Estonia have a registered mobility disability. How many of them find their hands hard to use but can speak is not known.',
-    fig2: '<span class="n">3</span>things were said by the eye-tracker user we talked to on the first day of the hackathon: typing messages is slow, he wants to move around the browser by voice, and in Estonian. That became Ütle’s brief.',
-    howH: 'What Ütle does about it',
-    howLede: 'Ütle is a bar along the bottom of every web page. You speak as you normally would, and the bar always shows how you were understood before anything important happens.',
-    say: 'You say', then: 'What happens',
-    s1H: 'Writes where the conversation already is',
-    s1Was: 'Before: every letter by eye from an on-screen keyboard, then copying it to the right place.',
-    s1Now: 'The words appear in WhatsApp Web’s own message box, or another site’s, <b>while you speak</b>. There is no separate app and no copying. The message is sent only when you say <span class="said q">saada</span>.',
-    s1Then: 'Ütle opens the chat with Mari and writes the sentence into the message box.',
-    s2H: 'Fixes a mistake with a few words',
-    s2Was: 'Before: the wrong word stayed in, or the whole sentence had to be said again.',
-    s2Now: 'You replace a wrong word with one sentence. You can also move between words and sentences, delete, insert in the middle and undo the last change. <b>None of it needs hands.</b>',
-    s2Then: 'The message box now reads “jõuan homme kell neli” (I’ll be there tomorrow at four).',
-    s3H: 'Moves around the web and fills in forms',
-    s3Was: 'Before: an eye tracker works on pages, but forms and small buttons are hard with it.',
-    s3Now: 'With the same voice you open sites, scroll, switch tabs and press buttons. <span class="said q">Näita numbreid</span> (show numbers) puts a number on every link and button, and saying the number presses it, so it also works on pages Ütle has never seen. An ID code, a phone number or an e-mail address can be said in words, and Ütle writes them into the field as digits and characters.',
-    s3Then: 'Ütle opens YouTube and types “kassivideod” (cat videos) into the search.',
-    listen1: '<b>You switch listening on without hands.</b> Ütle starts listening when you rest the eye tracker’s pointer on the microphone tile for a second, and also on a click or by voice. <span class="said q">Puhka</span> (rest) stops the typing until you say <span class="said q">ärka üles</span> (wake up), so you can talk to the people in the room.',
-    listen2: '<b>Common commands are recognised at once and offline.</b> Any other sentence is read by a language model together with what is on the page, and it picks an action from a fixed list; every choice is checked before anything happens. Sending, resting and undoing are done only when said exactly.',
-    flowH: 'Where your speech and text go',
-    f1T: 'Speech recognition', f1: 'Speech is recognised by the Estonian model of Tallinn University of Technology’s language technology laboratory. It runs <b>on your computer</b>, or on a server whose address your helper entered in the settings. When the server is on another machine, audio leaves your computer, and the settings page says so.',
-    f2T: 'Understanding', f2: 'Common commands are recognised by fixed rules. Any other sentence is sent as text, with a short summary of the page, to Anthropic’s language model Claude. <b>No audio is sent to it.</b>',
-    f3T: 'Typing', f3: 'Words are typed only into the box you chose: the open conversation, a field you clicked, or a field whose number you said. A message is sent only when you say <span class="said q">saada</span>.',
-    f4T: 'What is kept', f4: 'Neither audio nor the spoken text is stored, and the server does not write them to its log. Settings and saved details, such as your e-mail address, stay in your browser. If you teach Ütle your voice, the server keeps a description of it (a row of numbers, not a recording). There are no analytics and no ads.',
-    policy: 'Read the privacy policy',
-    statH: 'Where Ütle is now',
-    stat1: 'Ütle is a <b>prototype</b>. It has been tried by the person it was built with and by our team. Most of it has passed automated tests with recorded speech and test pages; little has been tried with a real eye tracker or real forms.',
-    stat2: 'Ütle works in Google Chrome on a computer, and only on web pages. It is not in the Chrome Web Store yet, so installing it needs our help for now.',
-    instH: 'Installing',
-    instLede: 'Ütle works in Google Chrome and Microsoft Edge on a computer. Besides the extension it needs a speech server: one on the same computer, or ours, whose address and token you get from us.',
-    instAT: 'Today: a helper loads the extension from a file',
-    instA1: 'You get the extension’s ZIP file from us: write to tere@utle.ee.',
-    instA2: 'Unpack it into a folder that stays on the computer. The extension is loaded from that folder every time the browser starts.',
-    instA3: 'In Chrome open <b>chrome://extensions</b> (in Edge edge://extensions), turn on “Developer mode” in the top right corner, press “Load unpacked” and choose the folder.',
-    instA4: 'The page “Alustamine” (Getting started) opens. A helper does its five steps once: microphone, server, a try, voice, done.',
-    instBT: 'Later: from the Chrome Web Store',
-    instB1: 'Once Ütle is in the Chrome Web Store, you install it from a link and Developer mode is not needed. The page “Alustamine” opens the same way. The store link is not public yet.',
-    nextH: 'Next steps',
-    n1T: 'First testers', n1: 'People who use Ütle on their own computer every day and tell us what does not work.',
-    n2T: 'Chrome Web Store', n2: 'So that installing it needs no developer.',
-    n3T: 'More sites by name', n3: 'E-mail, online banking and e-services such as eesti.ee.',
-    n4T: 'The whole computer', n4: 'Later, a program that also works in programs other than the browser.',
-    aboutH: 'About us',
-    about1: 'Ütle started on 5 and 6 October 2026 at the NewWorkTech Inclusive Digital Innovation Hackathon at TalTech Mektory in Tallinn, and <b>won it</b>. On the first day we talked to an eye-tracker user with a motor disability; his three wishes became Ütle’s brief. He tried Ütle himself during the hackathon, and after each try we built what he found missing: filling in forms, understanding longer sentences and enlarging the text.',
-    about2: 'Our aim is that a person who cannot use their hands can do on the web what others do with a keyboard and mouse: write to the people close to them, read the news and use e-services, in Estonian and without anyone having to sit beside them.',
-    about3: 'The speech model belongs to Tallinn University of Technology’s language technology laboratory (MIT licence). <b>It is not our work</b>, and without it there would be no Ütle.',
-    ctH: 'Try Ütle, or help us',
-    ct1: 'We are looking for people who speak Estonian and find their hands hard to use, and for the people who help them. Write to us and we will agree a time to set Ütle up on your computer.',
-    ct2: 'Write too if you are an occupational therapist, work with assistive devices, or represent an association whose members Ütle might suit.',
-    mailL: 'Our e-mail', write: 'Write to us', copy: 'Copy the address', copied: 'Copied.',
-    foot: '“Ütle” is Estonian for “say”. Speech model: Tallinn University of Technology’s language technology laboratory, MIT licence. <a href="privaatsus" data-i18n="footPriv">Privacy</a>',
-    footPriv: 'Privacy',
+    'Mine sisu juurde': 'Skip to content', 'Kuidas see töötab': 'How it works', 'Mida saad öelda': 'What you can say', 'Privaatsus': 'Privacy', 'Kus Ütle on': 'Where Ütle is', 'Liitu ootenimekirjaga': 'Join the waitlist',
+    'Chrome’i laiendus, millega inimene, kes ei saa käsi kasutada, <b>kirjutab sõnumeid ja liigub veebis eesti keeles rääkides.</b>': 'A Chrome extension that lets a person who cannot use their hands <b>write messages and use the web by speaking Estonian.</b>',
+    'Kuidas Ütle töötab': 'How Ütle works',
+    'Ütle on väike paneel iga veebilehe allservas. Ülemine rida näitab, mida ta kuulis, alumine, mida ta tegi. Nii näed alati, kuidas sind mõisteti, enne kui midagi tähtsat juhtub.': 'Ütle is a small panel along the bottom of every web page. The top line shows what it heard, the bottom line what it did, so you always see how you were understood before anything important happens. Ütle listens and answers in Estonian.',
+    'Räägi': 'Speak', 'Paranda üks sõna': 'Fix one word', 'Saada': 'Send', 'Vajuta numbri järgi': 'Press by number',
+    'Vali samm või lase tal ise edasi minna.': 'Pick a step, or let it play on its own.',
+    'Levinud käsud töötavad kohe ja ilma internetita. Muud laused loeb keelemudel koos lehe sisuga ja valib tegevuse kindlast nimekirjast. Iga valikut kontrollitakse enne, kui midagi juhtub.': 'You speak Estonian. Common commands work at once and offline. Other sentences are read by a language model together with the page, and it picks an action from a fixed list. Every choice is checked before anything happens.',
+    'Sõnumid': 'Messages', 'Avab vestluse Jaaniga ja kirjutab lause.': 'Opens the chat with Jaan and writes the sentence.', 'Vahetab ühe sõna.': 'Replaces one word.', 'Kustutab viimase sõna.': 'Deletes the last word.', 'Saadab sõnumi, ainult selle täpse sõnaga.': 'Sends the message, only on this exact word.',
+    'Lehed': 'Pages', 'Avab postimees.ee.': 'Opens postimees.ee.', 'Kerib lehte alla.': 'Scrolls the page down.', 'Paneb igale nupule numbri.': 'Puts a number on every button.', 'Sulgeb vahelehe.': 'Closes the tab.',
+    'Video ja lugemine': 'Video and reading', 'Avab YouTube’i ja otsib.': 'Opens YouTube and searches.', 'Vähendab helitugevust.': 'Turns the volume down.', 'Loeb lehe eesti keeles ette.': 'Reads the page aloud in Estonian.', 'Teeb lehe kirja suuremaks.': 'Makes the page text larger.',
+    'Ütle ise': 'Ütle itself', 'Ei kirjuta midagi, kuni ütled „ärka üles“.': 'Writes nothing until you say „ärka üles“ (wake up).', 'Peatab kõik, mis parasjagu käib.': 'Stops whatever is running.', 'Võtab viimase muudatuse tagasi.': 'Undoes the last change.', 'Avab seaded, mida saab muuta häälega või pilguga.': 'Opens the settings, which can be changed by voice or by gaze.',
+    'Kellele Ütle on mõeldud': 'Who Ütle is for',
+    'Inimesele, kes ei saa käsi kasutada ja liigutab kursorit silmajälgijaga. Lehti avada ja nuppe vajutada saab pilguga, aga iga täht tuleb valida ekraaniklaviatuurilt, nii et üks sõnum sõbrale võtab minuteid.': 'A person who cannot use their hands and moves the pointer with an eye tracker. Opening pages and pressing buttons works by gaze, but every letter has to be picked from an on-screen keyboard, so one message to a friend takes minutes.',
+    'Dikteerimine oleks kiirem, aga vea parandamiseks on tavaliselt vaja klaviatuuri või hiirt. Ütlega parandad vea paari sõnaga ja kõik nupud on piisavalt suured, et neid pilguga vajutada.': 'Dictation would be faster, but fixing a mistake usually needs a keyboard or a mouse. With Ütle you fix a mistake with a few words, and every button is large enough to press by gaze.',
+    'Kas tööriist töötab eesti keeles': 'Does the tool work in Estonian', 'Tööriist': 'Tool', 'Kirjutab': 'Writes', 'Juhib brauserit': 'Controls the browser', '<span class="no">ei</span>': '<span class="no">no</span>', '<span class="yes">jah</span>': '<span class="yes">yes</span>', 'Windowsi häälsisestus': 'Windows voice typing', 'Seis oktoobris 2026.': 'As of October 2026.',
+    'Mida keelemudel teeb ja kuhu sinu kõne läheb': 'What the language model does and where your speech goes',
+    'Iga lause teeb sama tee. Keelemudel ainult valib tegevuse kindlast nimekirjast; ta ei tee midagi ise ja heli ta ei saa.': 'Every sentence takes the same path. The language model only picks an action from a fixed list; it does nothing on its own and never receives audio.',
+    'Kuulab': 'Listens', 'Sinu arvutis': 'On your computer', 'Ainult siis, kui mikrofoni nupp on roheline.': 'Only while the microphone button is green.',
+    'Tunneb kõne ära': 'Recognises speech', 'Sinu arvutis või meie serveris': 'On your computer or our server', 'TalTechi eesti keele mudel teeb helist teksti. Kui server on teises masinas, ütleb seadete leht seda.': 'TalTech’s Estonian model turns audio into text. When the server is on another machine, the settings page says so.',
+    'Mõistab': 'Understands', 'Reeglid, vajadusel Claude': 'Rules, Claude when needed', 'Levinud käsud tunnevad ära reeglid. Muu lause läheb tekstina koos lehe lühikokkuvõttega Anthropicu mudelile Claude.': 'Fixed rules recognise common commands. Any other sentence goes as text, with a short summary of the page, to Anthropic’s model Claude.',
+    'Teeb ja ütleb, mida tegi': 'Acts and says what it did', 'Ainult kasti, mille valisid': 'Only into the box you chose', 'Saatmine, puhkamine ja tagasivõtmine toimuvad ainult siis, kui sõna on öeldud täpselt.': 'Sending, resting and undoing happen only when the word is said exactly.',
+    'Kui Ütle eksib': 'When Ütle gets it wrong', 'Ütle „võta tagasi“ või „katkesta“. Kui toas räägib keegi teine, ei jõua tema sõnad sinu sõnumisse.': 'Say „võta tagasi“ (undo) or „katkesta“ (stop). When someone else in the room speaks, their words do not reach your message.',
+    'Mida ei salvestata': 'What is not stored', 'Heli ega öeldud teksti ei salvestata ega logita. Analüütikat ega reklaame ei ole.': 'Neither audio nor spoken text is stored or logged. There is no analytics and no advertising.',
+    'Sinu hääl': 'Your voice', 'Kui õpetad Ütlele oma häält, hoiab server hääle kirjeldust, mitte salvestist.': 'If you teach Ütle your voice, the server keeps a description of it, not a recording.',
+    'Kus Ütle praegu on': 'Where Ütle is now', 'Ütle on prototüüp. Seda on proovinud inimene, kellega see koos ehitati, ja meie meeskond.': 'Ütle is a prototype. It has been tried by the person it was built with and by our team.',
+    'See töötab arvutis Google Chrome’is ja Microsoft Edge’is, ainult veebilehtedel. Chrome’i veebipoes seda veel ei ole, nii et paigaldame selle praegu koos sinuga.': 'It works in Google Chrome and Microsoft Edge on a computer, and only on web pages. It is not in the Chrome Web Store yet, so for now we install it together with you.',
+    'Kõnemudel on Tallinna Tehnikaülikooli keeletehnoloogia labori oma (MIT litsents). Ilma selleta Ütlet ei oleks.': 'The speech model is Tallinn University of Technology’s language technology lab’s (MIT licence). Without it there would be no Ütle.',
+    '6. oktoober 2026': '6 October 2026', 'Ütle võidab NewWorkTechi häkatoni': 'Ütle wins the NewWorkTech hackathon', 'TalTech Mektorys, koos silmajälgija kasutajaga, kes andis Ütlele ülesande.': 'At TalTech Mektory, together with the eye-tracker user who gave Ütle its brief.',
+    'Praegu': 'Now', 'Esimesed testijad': 'First testers', 'Inimesed, kes kasutavad Ütlet iga päev ja ütlevad, mis ei tööta.': 'People who use Ütle every day and tell us what does not work.',
+    'Järgmiseks': 'Next', 'Chrome’i veebipood': 'Chrome Web Store', 'Et paigaldamiseks ei oleks vaja arendajat.': 'So that installing it needs no developer.',
+    'Otsime inimesi, kes räägivad eesti keelt ja kellel on käte kasutamine raske, ning neid, kes neid aitavad. Kirjutame sulle, kui saame Ütle sinu arvutisse üles seada.': 'We are looking for people who speak Estonian and find their hands hard to use, and for the people who help them. We will write to you when we can set Ütle up on your computer.',
+    'Kes sa oled?': 'Who are you?', 'Kasutaksin Ütlet ise': 'I would use Ütle myself', 'Aitan lähedast või klienti': 'I help a relative or a client', 'Tegevusterapeut või abivahendite spetsialist': 'Occupational therapist or assistive technology specialist', 'Esindan ühingut või asutust': 'I represent an association or an institution',
+    'Kasutan silmajälgijat, või kasutab see, keda aitan': 'I use an eye tracker, or the person I help does', 'Koosta e-kiri': 'Write the e-mail',
+    'Avaneb sinu e-posti programm ja kirjas on juba sinu valikud. Saada see meile ja kirjutame sulle vastu.': 'Your e-mail program opens with your choices already in the message. Send it to us and we will write back.',
+    'Kui e-posti programm ei avane, kirjuta aadressile': 'If your e-mail program does not open, write to', 'Kopeeri aadress': 'Copy address',
+    '„Ütle“ on inglise keeles „say“. Kõnemudel: Tallinna Tehnikaülikooli keeletehnoloogia labor, MIT litsents. NewWorkTechi kaasava digiinnovatsiooni häkatoni võitja, TalTech Mektory, oktoober 2026. <a href="privaatsus">Privaatsuspoliitika</a>': '“Ütle” is Estonian for “say”. Speech model: Tallinn University of Technology’s language technology lab, MIT licence. Winner of the NewWorkTech Inclusive Digital Innovation Hackathon, TalTech Mektory, October 2026. <a href="privaatsus">Privacy policy</a>'
   };
-  const ET = {};
-  const nodes = [...document.querySelectorAll('[data-i18n], [data-i18n-html], [data-i18n-attr]')];
-  for (const el of nodes) {
-    if (el.dataset.i18n) ET[el.dataset.i18n] = el.textContent;
-    if (el.dataset.i18nHtml) ET[el.dataset.i18nHtml] = el.innerHTML;
-    if (el.dataset.i18nAttr) { const [attr, key] = el.dataset.i18nAttr.split(':'); ET[key] = el.getAttribute(attr); }
-  }
-  ET.copied = 'Kopeeritud.'; ET.soundOff = 'Heli välja'; ET.soundOn = 'Heli sisse';
+  const MSG = {
+    et: { pause: 'Peata', play: 'Jätka', copied: 'Kopeeritud', copy: 'Kopeeri aadress', role: 'Vali, kes sa oled, et teaksime, kuidas aidata.', opened: 'Kui e-kiri avanes, saada see ära. Kui ei avanenud, kirjuta aadressile tere@utle.ee.',
+          subject: 'Ütle ootenimekiri', hello: 'Tere! Soovin liituda Ütle ootenimekirjaga.', who: 'Kes ma olen', tracker: 'Silmajälgija', yes: 'jah', no: 'ei', more: 'Minu nimi ja telefon (kui soovid):' },
+    en: { pause: 'Pause', play: 'Play', copied: 'Copied', copy: 'Copy address', role: 'Choose who you are, so we know how to help.', opened: 'If an e-mail opened, send it. If nothing opened, write to tere@utle.ee.',
+          subject: 'Ütle waitlist', hello: 'Hello! I would like to join the Ütle waitlist.', who: 'Who I am', tracker: 'Eye tracker', yes: 'yes', no: 'no', more: 'My name and phone (if you like):' }
+  };
   let lang = 'et';
-  const t = (key) => (lang === 'en' ? EN : ET)[key];
-  function apply(next) {
-    lang = next;
-    const dict = next === 'en' ? EN : ET;
-    document.documentElement.lang = next;
-    for (const el of [...document.querySelectorAll('[data-i18n], [data-i18n-html], [data-i18n-attr]')]) {
-      if (el.dataset.i18n && dict[el.dataset.i18n] !== undefined) el.textContent = dict[el.dataset.i18n];
-      if (el.dataset.i18nHtml && dict[el.dataset.i18nHtml] !== undefined) el.innerHTML = dict[el.dataset.i18nHtml];
-      if (el.dataset.i18nAttr) { const [attr, key] = el.dataset.i18nAttr.split(':'); if (dict[key] !== undefined) el.setAttribute(attr, dict[key]); }
-    }
-    document.title = next === 'en' ? 'Ütle: write messages and use the web by speaking Estonian' : 'Ütle: kirjuta sõnumeid ja kasuta veebi eesti keeles rääkides';
-    document.getElementById('lang-et').setAttribute('aria-pressed', String(next === 'et'));
-    document.getElementById('lang-en').setAttribute('aria-pressed', String(next === 'en'));
-    try { localStorage.setItem('utle-lang', next); } catch {}
-    soundLabel();
+  const m = k => MSG[lang][k];
+  const nodes = [];
+  document.querySelectorAll('body *').forEach(n => { if (n.closest('script, .win, .said')) return; const k = n.innerHTML.trim(); if (EN[k]) nodes.push([n, k]); });
+  function setLang(l) {
+    lang = l; document.documentElement.lang = l; $('err').textContent = ''; $('sent').textContent = '';
+    nodes.forEach(([n, k]) => { n.innerHTML = l === 'en' ? EN[k] : k; });
+    $('lang-et').setAttribute('aria-pressed', l === 'et'); $('lang-en').setAttribute('aria-pressed', l === 'en');
+    $('pause').textContent = m(paused ? 'play' : 'pause');
+    try { localStorage.setItem('utle-lang', l); } catch (e) {}
   }
-  document.getElementById('lang-et').addEventListener('click', () => apply('et'));
-  document.getElementById('lang-en').addEventListener('click', () => apply('en'));
-  let saved = null;
-  try { saved = localStorage.getItem('utle-lang'); } catch {}
-  if (saved === 'en' || (!saved && !/^et\b/i.test(navigator.language || ''))) apply('en');
+  $('lang-et').onclick = () => setLang('et'); $('lang-en').onclick = () => setLang('en');
+  let saved = 'et'; try { saved = localStorage.getItem('utle-lang') || 'et'; } catch (e) {}
+  if (saved === 'en') setLang('en');
 
-  /* The recording: silent and looping on its own; the button turns the sound on from the start. */
-  const video = document.getElementById('demo');
-  const sound = document.getElementById('sound');
-  const soundSpan = sound.querySelector('span');
-  function soundLabel() { soundSpan.textContent = video.muted ? t('soundOn') : t('soundOff'); sound.dataset.on = String(!video.muted); sound.setAttribute('aria-pressed', String(!video.muted)); }
-  function withSound() {
-    video.muted = false; video.loop = false; video.currentTime = 0;
-    video.play().catch(() => {});
-    soundLabel();
-  }
-  sound.addEventListener('click', () => { if (video.muted) withSound(); else { video.muted = true; video.loop = true; if (video.paused) video.play().catch(() => {}); soundLabel(); } });
-  document.getElementById('watch').addEventListener('click', () => { video.scrollIntoView({ behavior: 'smooth', block: 'center' }); withSound(); });
-  video.addEventListener('ended', () => { video.muted = true; video.loop = true; video.play().catch(() => {}); soundLabel(); });
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { video.removeAttribute('autoplay'); video.pause(); video.setAttribute('controls', ''); }
-  soundLabel();
-
-  /* Copy the address. */
-  const note = document.getElementById('copied');
-  document.getElementById('copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText('tere@utle.ee'); note.textContent = t('copied'); setTimeout(() => { note.textContent = ''; }, 2500); } catch { note.textContent = 'tere@utle.ee'; }
+  /* ---------- Sign-up: an e-mail draft to tere@utle.ee with the reader's choices ---------- */
+  const form = $('form'), err = $('err');
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const r = form.querySelector('input[name=role]:checked');
+    if (!r) { err.textContent = m('role'); $('r1').focus(); return; }
+    err.textContent = '';
+    const roleText = lang === 'en' ? EN[r.value] || r.value : r.value;
+    const body = `${m('hello')}\n\n${m('who')}: ${roleText}\n${m('tracker')}: ${$('tracker').checked ? m('yes') : m('no')}\n\n${m('more')}\n`;
+    location.href = `mailto:tere@utle.ee?subject=${encodeURIComponent(m('subject'))}&body=${encodeURIComponent(body)}`;
+    $('sent').textContent = m('opened');
   });
+  const copier = id => $(id).onclick = async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText('tere@utle.ee'); b.textContent = m('copied'); setTimeout(() => b.textContent = m('copy'), 1500); } catch (x) { const rg = document.createRange(); rg.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(rg); } };
+  copier('copy'); copier('copy2');
+
 })();
 </script>
 </body>
